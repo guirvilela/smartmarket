@@ -25,6 +25,12 @@ public final class FiscalErrorCodes {
 
 	public static final String QR_CODE_FIELD = "QR_CODE_FIELD";
 
+	public static final String XML_INVALID = "FISCAL_XML_INVALID";
+
+	public static final String XML_FIELD_INVALID = "FISCAL_XML_FIELD_INVALID";
+
+	public static final String XML_ACCESS_KEY_INVALID = "FISCAL_XML_ACCESS_KEY_INVALID";
+
 	private FiscalErrorCodes() {
 	}
 
