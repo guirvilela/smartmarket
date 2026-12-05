@@ -15,7 +15,7 @@ export const THEME = {
     muted: 'hsl(120 15% 92%)',
     mutedForeground: 'hsl(139 8% 39%)',
     destructive: 'hsl(8 65% 48%)',
-    attention: 'hsl(45 86% 62%)',
+    attention: 'hsl(38 76% 45%)',
     border: 'hsl(128 11% 85%)',
   },
   dark: {
@@ -28,7 +28,7 @@ export const THEME = {
     muted: 'hsl(135 16% 15%)',
     mutedForeground: 'hsl(137 7% 63%)',
     destructive: 'hsl(9 72% 56%)',
-    attention: 'hsl(45 86% 62%)',
+    attention: 'hsl(40 70% 55%)',
     border: 'hsl(139 16% 20%)',
   },
 } as const;

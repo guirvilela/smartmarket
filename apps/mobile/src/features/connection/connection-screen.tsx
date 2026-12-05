@@ -34,7 +34,9 @@ export function ConnectionScreen() {
       contentContainerClassName="gap-8 px-6"
       contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}>
       <View className="gap-1">
-        <Text className="font-display-bold text-5xl text-primary">Smart Compras</Text>
+        <Text className="font-sans-bold text-4xl tracking-tight text-foreground">
+          Smart Compras
+        </Text>
         <Text variant="muted">Verificação de conexão com a API</Text>
       </View>
 

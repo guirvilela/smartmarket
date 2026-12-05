@@ -100,7 +100,29 @@ configuração nativa vive em `app.json` e em config plugins.
 Com a API rodando em `localhost:8080`, a tela inicial atual (verificação de conexão) mostra o servidor
 "Online" e a resposta 401 de `GET /api/v1/me` com o `requestId`, confirmando o fluxo completo app → API.
 
-Build Android com Gradle 9.4 funciona com JDK 21 (`JAVA_HOME` igual ao da API).
+Build Android com Gradle 9.4 funciona com JDK 21 (`JAVA_HOME` igual ao da API). O build precisa do NDK
+indicado pelo React Native (27.1.12297006 no SDK 58); o Gradle tenta instalá-lo sozinho e falha se o disco
+estiver cheio (o NDK ocupa ~3 GB).
+
+**Windows exige "caminhos longos" habilitado.** O CMake espelha o caminho absoluto de cada fonte C++ dentro
+das pastas de build, e o codegen autolinkado do app (`react_codegen_rnreanimated`,
+`react_codegen_rngesturehandler_codegen`) gera caminhos acima de 300 caracteres, mais que o limite de 260 do
+Windows (`ninja: error: ... Filename longer than 260 characters`). Isso independe de onde o repositório está
+(até em `C:\s` estoura) e não se resolve com `subst` nem redirecionando `.cxx` (testado). Precisa de um
+administrador rodar uma vez:
+
+```powershell
+New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWord -Force
+```
+
+Sem isso, as alternativas para obter o dev client são:
+
+- **EAS Build** (nuvem da Expo, conta gratuita): `npx eas-cli login`, `npx eas-cli init` (uma vez, grava o
+  `projectId` no `app.json`) e `npx eas-cli build --profile development --platform android` com o perfil já
+  definido em `eas.json`. Instale o APK gerado com `adb install` e rode `npm start` para servir o JS. Só é
+  preciso rebuildar quando mudam dependências nativas (ex.: ao adicionar o Firebase).
+- Compilar em outra máquina (Linux/macOS, ou Windows com caminhos longos habilitados) e instalar o APK
+  no emulador/celular daqui.
 
 ## Docker (opcional)
 

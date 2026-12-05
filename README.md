@@ -37,6 +37,8 @@ npm run android                                 # dev client no emulador/celular
 
 - [Desenvolvimento local](docs/local-development.md)
 - [Infraestrutura (Docker, Jenkins)](infrastructure/README.md)
-- [Proposta visual do app](docs/mobile-design-proposal.md)
+- [Firebase Authentication](docs/firebase-setup.md)
+- [QR Code da NFC-e](docs/nfce-qr-code.md)
+- [Direção visual do app](docs/mobile-design-proposal.md)
 - [ADR-0001: monorepo e stack](docs/adr/0001-monorepo-and-stack.md)
 - [ADR-0002: baseline de segurança da API](docs/adr/0002-api-security-baseline.md)

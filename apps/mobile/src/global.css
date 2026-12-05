@@ -3,30 +3,30 @@
 @tailwind utilities;
 
 /*
- * Design tokens (proposal under review, see docs/mobile-design-proposal.md).
- * Light theme is thermal-receipt paper with ink; dark theme keeps the same green undertone.
+ * Design tokens (see docs/mobile-design-proposal.md).
+ * Cool off-white surfaces with a deep green-black ink; the brand green carries actions and "cheaper".
  * Values are space-separated HSL so Tailwind can apply opacity modifiers.
  */
 @layer base {
   :root {
-    --background: 105 20% 96%; /* papel  #F4F7F3 */
-    --foreground: 148 25% 10%; /* tinta  #14211A */
+    --background: 105 20% 96%; /* #F4F7F3 */
+    --foreground: 148 25% 10%; /* #14211A */
     --card: 0 0% 100%;
     --card-foreground: 148 25% 10%;
     --popover: 0 0% 100%;
     --popover-foreground: 148 25% 10%;
-    --primary: 137 65% 34%; /* verde  #1E8E3E */
+    --primary: 137 65% 34%; /* #1E8E3E */
     --primary-foreground: 0 0% 100%;
     --secondary: 120 15% 92%; /* #E8EEE8 */
     --secondary-foreground: 148 25% 10%;
     --muted: 120 15% 92%;
-    --muted-foreground: 139 8% 39%; /* rótulo #5B6B60 */
-    --accent: 137 45% 90%; /* verde claro para seleção */
+    --muted-foreground: 139 8% 39%; /* #5B6B60 */
+    --accent: 137 45% 90%; /* light green for selection */
     --accent-foreground: 148 25% 10%;
-    --destructive: 8 65% 48%; /* etiqueta #C8402B: preço subiu, erro */
+    --destructive: 8 65% 48%; /* #C8402B: price went up, errors */
     --destructive-foreground: 0 0% 100%;
-    --attention: 45 86% 62%; /* cartaz   #F2C94C: atenção, cobertura parcial */
-    --attention-foreground: 148 25% 10%;
+    --attention: 38 76% 45%; /* #C98A1B: partial coverage, low confidence (badges only) */
+    --attention-foreground: 0 0% 100%;
     --border: 128 11% 85%; /* #D6DED7 */
     --input: 128 11% 85%;
     --ring: 137 65% 34%;
@@ -50,7 +50,7 @@
     --accent-foreground: 120 16% 93%;
     --destructive: 9 72% 56%; /* #E0583F */
     --destructive-foreground: 147 23% 8%;
-    --attention: 45 86% 62%;
+    --attention: 40 70% 55%; /* #E0A93A */
     --attention-foreground: 147 23% 8%;
     --border: 139 16% 20%; /* #2A3A2F */
     --input: 139 16% 20%;

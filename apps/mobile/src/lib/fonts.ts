@@ -1,24 +1,20 @@
 import {
-  AtkinsonHyperlegibleNext_400Regular,
-  AtkinsonHyperlegibleNext_500Medium,
-  AtkinsonHyperlegibleNext_700Bold,
-} from '@expo-google-fonts/atkinson-hyperlegible-next';
-import {
-  BarlowCondensed_600SemiBold,
-  BarlowCondensed_700Bold,
-} from '@expo-google-fonts/barlow-condensed';
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+} from '@expo-google-fonts/manrope';
 import { useFonts } from 'expo-font';
 
 /**
- * Atkinson Hyperlegible Next for interface text (designed for legibility at a glance, unambiguous
- * digits); Barlow Condensed for prices and large numerals, echoing supermarket offer posters.
+ * One family for everything: Manrope, a contemporary geometric sans with tabular numerals, so prices
+ * align in columns. Hierarchy comes from size and weight, never from a second typeface.
  */
 export const FONTS = {
-  AtkinsonHyperlegibleNext_400Regular,
-  AtkinsonHyperlegibleNext_500Medium,
-  AtkinsonHyperlegibleNext_700Bold,
-  BarlowCondensed_600SemiBold,
-  BarlowCondensed_700Bold,
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
 } as const;
 
 export function useAppFonts() {

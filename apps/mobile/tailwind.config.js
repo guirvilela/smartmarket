@@ -49,16 +49,16 @@ module.exports = {
       // Each weight is a separately loaded font family (see src/lib/fonts.ts), so weights are
       // selected with these utilities instead of font-bold/font-medium.
       fontFamily: {
-        sans: ['AtkinsonHyperlegibleNext_400Regular'],
-        'sans-medium': ['AtkinsonHyperlegibleNext_500Medium'],
-        'sans-bold': ['AtkinsonHyperlegibleNext_700Bold'],
-        display: ['BarlowCondensed_600SemiBold'],
-        'display-bold': ['BarlowCondensed_700Bold'],
+        sans: ['Manrope_400Regular'],
+        'sans-medium': ['Manrope_500Medium'],
+        'sans-semibold': ['Manrope_600SemiBold'],
+        'sans-bold': ['Manrope_700Bold'],
       },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
+        xl: '1rem',
         sheet: '1.5rem',
       },
       borderWidth: {
