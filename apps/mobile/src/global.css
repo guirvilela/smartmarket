@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens (proposal under review, see docs/mobile-design-proposal.md).
+ * Light theme is thermal-receipt paper with ink; dark theme keeps the same green undertone.
+ * Values are space-separated HSL so Tailwind can apply opacity modifiers.
+ */
+@layer base {
+  :root {
+    --background: 105 20% 96%; /* papel  #F4F7F3 */
+    --foreground: 148 25% 10%; /* tinta  #14211A */
+    --card: 0 0% 100%;
+    --card-foreground: 148 25% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 148 25% 10%;
+    --primary: 137 65% 34%; /* verde  #1E8E3E */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 120 15% 92%; /* #E8EEE8 */
+    --secondary-foreground: 148 25% 10%;
+    --muted: 120 15% 92%;
+    --muted-foreground: 139 8% 39%; /* rótulo #5B6B60 */
+    --accent: 137 45% 90%; /* verde claro para seleção */
+    --accent-foreground: 148 25% 10%;
+    --destructive: 8 65% 48%; /* etiqueta #C8402B: preço subiu, erro */
+    --destructive-foreground: 0 0% 100%;
+    --attention: 45 86% 62%; /* cartaz   #F2C94C: atenção, cobertura parcial */
+    --attention-foreground: 148 25% 10%;
+    --border: 128 11% 85%; /* #D6DED7 */
+    --input: 128 11% 85%;
+    --ring: 137 65% 34%;
+    --radius: 0.75rem;
+  }
+
+  .dark:root {
+    --background: 147 23% 8%; /* #0F1813 */
+    --foreground: 120 16% 93%; /* #E9EFE9 */
+    --card: 132 18% 11%; /* #172119 */
+    --card-foreground: 120 16% 93%;
+    --popover: 132 18% 11%;
+    --popover-foreground: 120 16% 93%;
+    --primary: 138 49% 47%; /* #3DB15F: verde elevado para contraste no escuro */
+    --primary-foreground: 147 23% 8%;
+    --secondary: 135 16% 15%; /* #1F2B22 */
+    --secondary-foreground: 120 16% 93%;
+    --muted: 135 16% 15%;
+    --muted-foreground: 137 7% 63%; /* #9AA89E */
+    --accent: 137 30% 20%;
+    --accent-foreground: 120 16% 93%;
+    --destructive: 9 72% 56%; /* #E0583F */
+    --destructive-foreground: 147 23% 8%;
+    --attention: 45 86% 62%;
+    --attention-foreground: 147 23% 8%;
+    --border: 139 16% 20%; /* #2A3A2F */
+    --input: 139 16% 20%;
+    --ring: 138 49% 47%;
+    --radius: 0.75rem;
+  }
+}

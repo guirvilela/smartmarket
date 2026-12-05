@@ -79,6 +79,29 @@ A API aceita apenas ID tokens do Firebase do projeto configurado. Até o app exi
 REST do Firebase (`signInWithPassword`) ou pelo console e envie `Authorization: Bearer <token>` em
 `GET /api/v1/me`.
 
+## App mobile
+
+Pré-requisitos: Node 24, Android Studio com SDK (platform-tools, build-tools, uma imagem de sistema) e
+`ANDROID_HOME` definido. O emulador Android usa WHPX (Windows Hypervisor Platform), que funciona mesmo em
+máquinas onde o Docker Desktop não roda; alternativamente conecte um celular Android com depuração USB.
+
+```bash
+cd apps/mobile
+npm ci
+cp .env.example .env     # EXPO_PUBLIC_API_URL: 10.0.2.2 para emulador, IP da máquina para celular físico
+npm run typecheck && npm run lint && npm test
+npm run android          # prebuild (gera android/), compila o dev client e instala no dispositivo
+```
+
+O primeiro `npm run android` baixa Gradle e dependências nativas (10 a 20 minutos). Depois, `npm start`
+sobe só o Metro e o dev client já instalado conecta nele. A pasta `android/` é gerada e ignorada pelo Git:
+configuração nativa vive em `app.json` e em config plugins.
+
+Com a API rodando em `localhost:8080`, a tela inicial atual (verificação de conexão) mostra o servidor
+"Online" e a resposta 401 de `GET /api/v1/me` com o `requestId`, confirmando o fluxo completo app → API.
+
+Build Android com Gradle 9.4 funciona com JDK 21 (`JAVA_HOME` igual ao da API).
+
 ## Docker (opcional)
 
 `infrastructure/docker-compose.yml` sobe PostgreSQL + API em qualquer máquina com Docker (servidor de CI,

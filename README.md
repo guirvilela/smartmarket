@@ -8,8 +8,8 @@ preços por produto e comparar listas de compras entre supermercados. Fase 1 (MV
 
 ```
 apps/api/          API REST (Java 21, Spring Boot 4, PostgreSQL 16, Flyway)
-apps/mobile/       App Expo / React Native (criado na Task 9)
-docs/              Documentação e ADRs
+apps/mobile/       App Expo SDK 58 / React Native (Expo Router, NativeWind, react-native-reusables)
+docs/              Documentação, ADRs e proposta visual
 infrastructure/    docker-compose, Dockerfile da API, Jenkinsfile
 ```
 
@@ -27,8 +27,16 @@ FIREBASE_PROJECT_ID=<id> ./mvnw spring-boot:test-run   # sobe a API em http://lo
 
 Com o perfil `dev` ativo, a documentação OpenAPI fica em `http://localhost:8080/swagger-ui.html`.
 
+```bash
+cd apps/mobile
+npm ci && cp .env.example .env
+npm run android                                 # dev client no emulador/celular Android
+```
+
 ## Documentação
 
 - [Desenvolvimento local](docs/local-development.md)
+- [Infraestrutura (Docker, Jenkins)](infrastructure/README.md)
+- [Proposta visual do app](docs/mobile-design-proposal.md)
 - [ADR-0001: monorepo e stack](docs/adr/0001-monorepo-and-stack.md)
 - [ADR-0002: baseline de segurança da API](docs/adr/0002-api-security-baseline.md)
