@@ -1,0 +1,45 @@
+# --- Secrets and local configuration (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+google-services.json
+GoogleService-Info.plist
+firebase-service-account*.json
+
+# --- Java / Maven ---
+target/
+*.class
+*.log
+hs_err_pid*
+replay_pid*
+
+# Embedded PostgreSQL data used by the local dev runner
+apps/api/.local/
+
+# --- Node / Expo / React Native ---
+node_modules/
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.tsbuildinfo
+apps/mobile/android/
+apps/mobile/ios/
+*.orig.*
+*.keystore
+*.mobileprovision
+
+# --- IDEs and OS ---
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# --- Tooling output ---
+coverage/
+dependency-check-report.*

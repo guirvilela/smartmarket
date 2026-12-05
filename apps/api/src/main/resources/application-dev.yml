@@ -1,0 +1,17 @@
+# Local development only. Never activate in shared environments: it exposes API docs and health details.
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    br.com.smartcompras: DEBUG

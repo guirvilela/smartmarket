@@ -1,0 +1,66 @@
+# Runs PostgreSQL 16 and the API on a host that has Docker (CI/deploy server, or a developer machine with
+# virtualization). Local development on machines without Docker uses the embedded PostgreSQL instead; see
+# docs/local-development.md.
+#
+#   cp infrastructure/.env.example infrastructure/.env   # then edit
+#   docker compose -f infrastructure/docker-compose.yml up -d --build
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: smartcompras-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: smartcompras
+      POSTGRES_USER: smartcompras
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in infrastructure/.env}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartcompras -d smartcompras"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    build:
+      context: ..
+      dockerfile: infrastructure/api/Dockerfile
+    image: smartcompras/api:local
+    container_name: smartcompras-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      DB_URL: jdbc:postgresql://postgres:5432/smartcompras
+      DB_USERNAME: smartcompras
+      DB_PASSWORD: ${DB_PASSWORD}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?Set FIREBASE_PROJECT_ID in infrastructure/.env}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75 -Djava.security.egd=file:/dev/./urandom
+    ports:
+      - "8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+volumes:
+  pgdata:
