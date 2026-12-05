@@ -8,6 +8,8 @@ WORKDIR /workspace
 # Warm the dependency cache before copying sources so code changes do not re-download the world.
 COPY apps/api/.mvn .mvn
 COPY apps/api/mvnw apps/api/pom.xml ./
+# The executable bit is lost when the build context comes from a Windows checkout.
+RUN chmod +x mvnw
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -ntp dependency:go-offline
 
 COPY apps/api/src src

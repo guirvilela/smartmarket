@@ -7,22 +7,36 @@ Tudo roda como processo do usuário: nada exige privilégios de administrador.
 
 | Ferramenta | Versão | Observação |
 |---|---|---|
-| JDK | 21 (Temurin) | Instalado em `%USERPROFILE%\.jdks\jdk-21.0.13.1` (sem admin). O build exige 21+ (enforcer). |
-| Maven | 3.9.x | Via wrapper (`./mvnw`), baixado automaticamente para `~/.m2/wrapper`. |
-| Node | 24 LTS | Via nvm-windows: `nvm use 24.14.1`. |
+| JDK | 21 (qualquer distribuição; usamos Temurin) | O build exige 21+ (enforcer). Sem admin: baixe o zip em adoptium.net e extraia em `%USERPROFILE%\.jdks\`. |
+| Maven | 3.9.x | Via wrapper (`./mvnw` / `mvnw.cmd`), baixado automaticamente para `~/.m2/wrapper`. Não instale Maven. |
+| Node | 24 LTS | Recomendado via nvm-windows (`nvm install 24 && nvm use 24`) ou nvm/fnm no Linux/macOS. |
 | PostgreSQL | 16 | Embarcado: binários vêm do Maven (`io.zonky.test`), usados por testes e pelo runner local. |
 | Git | 2.x | Line endings normalizados por `.gitattributes`. |
 
-Para o Maven usar o JDK 21 no terminal:
+Para o Maven usar o JDK 21 no terminal, aponte `JAVA_HOME` para a pasta do JDK (exemplos com Temurin
+extraído em `.jdks`):
 
 ```bash
 # Git Bash
 export JAVA_HOME="$HOME/.jdks/jdk-21.0.13.1"
 # PowerShell
 $env:JAVA_HOME = "$env:USERPROFILE\.jdks\jdk-21.0.13.1"
+# Linux/macOS com SDKMAN
+sdk install java 21-tem
 ```
 
-No IntelliJ, aponte o SDK do projeto para o mesmo diretório.
+No IntelliJ, aponte o SDK do projeto para o mesmo diretório (ou deixe a IDE baixar o Temurin 21).
+
+### Preparando uma máquina nova
+
+```bash
+git clone https://github.com/guirvilela/smartmarket.git
+cd smartmarket/apps/api
+./mvnw -v        # deve mostrar Java 21 e Maven 3.9.x
+./mvnw verify    # primeira execução: baixa dependências e binários do PostgreSQL (alguns minutos)
+```
+
+Se a máquina tiver Docker, veja também [infrastructure/README.md](../infrastructure/README.md).
 
 ## API
 
