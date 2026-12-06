@@ -84,8 +84,10 @@ quando o HTML real chegar, substituir o fixture e ajustar seletores.
   como única fonte (`font-sans`, `font-sans-medium`, `font-sans-semibold`, `font-sans-bold`; algarismos
   tabulares), verde `#1E8E3E` como único acento, fundo `#F4F7F3`, texto `#14211A`, alerta `#C8402B`,
   atenção `#C98A1B` só em badges; tema escuro. Preço grande em semibold (`<Price>`) é o único elemento
-  ousado. Abas: Início · Compras · Listas · Conta, com botão central "Escanear nota".
-  Detalhes em `docs/mobile-design-proposal.md`.
+  ousado. Abas: Início · Histórico · Listas · Conta, com botão central "Escanear nota". **Início = comparação da
+  lista ativa entre supermercados** (economia potencial; só mercados com a lista completa disputam o "mais
+  barato"; parciais à parte com "faltam N"); tocar no mercado abre `/stores/[id]` com a lista precificada
+  ali e busca para montar a lista na mesma tela. Detalhes em `docs/mobile-design-proposal.md`.
 
 ## Projeto Supabase (desenvolvimento)
 
@@ -102,26 +104,27 @@ Concluído e no GitHub:
 - Pivô para Supabase: migrações completas e validadas localmente (PostgreSQL 16 embarcado + shim de
   `auth`/`storage`; cenário com convite, importação idempotente, matching entre lojas, estatísticas,
   comparação de lista, RLS, imutabilidade de preços, políticas do bucket). ADR-0003, `docs/supabase-setup.md`.
-- App: autenticação e-mail/senha (login, cadastro, confirmação de e-mail), abas, Início (gasto do mês,
-  últimas compras), Compras (lista e detalhe com itens → produto), Produto (último preço, min/médio/máx,
+- App: autenticação e-mail/senha (login, cadastro), abas, Início (comparação da lista ativa por supermercado,
+  economia potencial, lista de supermercados conhecidos), Supermercado (lista precificada + montar lista),
+  Histórico (gasto do mês, compras e detalhe com itens → produto), Produto (último preço, min/médio/máx,
   confiança, preço por loja), Listas (criar, itens do catálogo ou texto livre, marcar, comparar por
   supermercado com cobertura), Conta (nome, família, membros, convite, entrar por código, sair), Scanner,
   Importação assistida (WebView com allowlist + revisão + salvar). Módulo fiscal portado para TypeScript
   com 124 testes; 137 testes no total, typecheck e lint verdes; `expo export` fecha o bundle.
 - Removidos: `apps/api`, `infrastructure/`, `docs/firebase-setup.md`.
 
-Testado no emulador (Expo Go, SDK 58): a tela de login renderiza com a fonte e os tokens corretos e o
-Supabase Auth do projeto real responde (`AUTH_INVALID_CREDENTIALS` para senha errada). **As migrações ainda
-não foram aplicadas ao projeto remoto** (falta a senha do banco / `supabase link`): cadastro funciona, mas
-telas que leem tabelas falharão até o `db push`. Depois dele, exercitar login → scanner → portal MG →
-importação de ponta a ponta.
+Migrações aplicadas ao projeto remoto (`supabase db push --remote`; o CLI 3.x exige `--remote`) e auth
+configurado via `supabase config push` (config.jsonc podado para declarar só: redirect URLs, confirmação de
+e-mail desligada, senha mínima 8). Testado no emulador com Expo Go contra o projeto real: cadastro cria
+perfil + família (trigger), Início, criação de lista e item (RLS), portal da SEFAZ-MG abre na WebView com a
+allowlist funcionando. O Turnstile não conclui no emulador (WebView Chrome 83 de 2020); num celular atual
+deve passar sozinho e o app toca em "Visualizar". Conta de teste: gui@gmail.com.
 
 ## Pendências que dependem do Guilherme
 
-1. Aplicar as migrações ao projeto: `npx supabase@3 login && npx supabase@3 link --project-ref
-   qrbshrvumrngyucwnqqj && npx supabase@3 db push` na raiz (ou passar a senha do banco ao assistente).
-2. HTML real da nota de MG (salvar a página da nota após o Turnstile/Visualizar) para substituir o fixture
-   sintético e validar `parseMgReceiptHtml`. A nota da compra de hoje serve.
+1. (feito) Migrações e config aplicadas ao projeto. Para novas migrações: `npx supabase@3 db push --remote`.
+2. Testar a importação no celular (Expo Go) com a nota de hoje; se o parser falhar no HTML real, capturar o
+   erro/HTML e ajustar `parseMgReceiptHtml` (fixture atual é sintético).
 3. Decidir sobre Google Sign-In (precisa de credenciais OAuth no Google Cloud).
 
 ## Plano restante

@@ -41,7 +41,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="purchases"
         options={{
-          title: 'Compras',
+          title: 'Histórico',
           tabBarIcon: ({ color, size }) => (
             <ReceiptTextIcon color={color} size={size} strokeWidth={1.75} />
           ),

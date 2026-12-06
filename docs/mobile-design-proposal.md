@@ -54,8 +54,16 @@ com "R$" e centavos a 50% do tamanho. Uma família só: hierarquia por tamanho e
 
 ## Estrutura
 
-Abas inferiores: **Início · Compras · Listas · Conta**, com o botão **Escanear nota** fixo ao centro,
+Abas inferiores: **Início · Histórico · Listas · Conta**, com o botão **Escanear nota** fixo ao centro,
 elevado sobre a barra. Dentro de uma aba a navegação é em pilha.
+
+**Início é a comparação.** A lista ativa aparece no topo (chips com os produtos; troca de lista quando há
+mais de uma), seguida da economia potencial e do ranking de supermercados com o total da lista em cada um.
+Só mercados com **todos** os itens disputam o "mais barato"; os que não têm algum item ficam em uma seção à
+parte com "faltam N". Tocar em um mercado abre a tela dele: a lista precificada com os preços daquele
+mercado, itens sem preço destacados, e a busca de produtos vistos ali para montar a lista na mesma tela.
+O gasto do mês mora na aba Histórico. Distância e tempo até o mercado (do mockup) entram quando houver
+coordenadas das lojas e permissão de localização; "Ofertas" está fora do MVP por falta de fonte de dados.
 
 ```
  Início                              Compra importada

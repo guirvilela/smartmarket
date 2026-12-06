@@ -7,22 +7,38 @@ import { Price } from '@/components/price';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { useCurrentHousehold } from '@/features/households/api';
+import { useCurrentHousehold, useHouseholdSummary } from '@/features/households/api';
 import { usePurchases, type PurchaseListEntry } from '@/features/purchases/api';
-import { formatDate, titleCase } from '@/lib/format';
+import { formatDate, monthName, titleCase } from '@/lib/format';
 
 export default function PurchasesScreen() {
   const insets = useSafeAreaInsets();
   const { household } = useCurrentHousehold();
   const purchases = usePurchases(household?.id ?? null, 200);
+  const summary = useHouseholdSummary(household?.id ?? null);
 
   return (
     <Screen scroll={false} className="px-0">
-      <View className="gap-1 px-5 pb-4">
-        <Text className="font-sans-bold text-3xl tracking-tight text-foreground">Compras</Text>
-        <Text className="text-muted-foreground">
-          Notas importadas pela família, da mais recente para a mais antiga.
-        </Text>
+      <View className="gap-3 px-5 pb-4">
+        <View className="gap-1">
+          <Text className="font-sans-bold text-3xl tracking-tight text-foreground">Histórico</Text>
+          <Text className="text-muted-foreground">
+            Notas importadas pela família, da mais recente para a mais antiga.
+          </Text>
+        </View>
+        {household ? (
+          <View className="flex-row items-end justify-between rounded-xl border border-border bg-card p-4">
+            <View className="gap-0.5">
+              <Text className="text-sm text-muted-foreground">Gasto em {monthName()}</Text>
+              <Text className="text-xs text-muted-foreground">
+                {summary.data?.month_invoices
+                  ? `${summary.data.month_invoices} ${summary.data.month_invoices === 1 ? 'compra' : 'compras'} · ${household.name}`
+                  : household.name}
+              </Text>
+            </View>
+            <Price value={summary.data?.month_total ?? 0} size="lg" />
+          </View>
+        ) : null}
       </View>
       {purchases.isPending ? <Loading /> : null}
       {purchases.error ? (

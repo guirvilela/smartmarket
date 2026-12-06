@@ -611,6 +611,9 @@ export type Database = {
           base_unit_price: number;
           observed_at: string;
           product_id: string;
+          product_name: string;
+          product_package_quantity: number | null;
+          product_package_unit: string | null;
           store_city: string | null;
           store_id: string;
           store_name: string | null;
@@ -657,6 +660,17 @@ export type Database = {
         }[];
       };
       enrich_store: { Args: { p_cnpj: string; p_data: Json }; Returns: undefined };
+      household_stores: {
+        Args: { p_household_id: string };
+        Returns: {
+          last_purchase_at: string;
+          priced_products: number;
+          purchases: number;
+          store_city: string;
+          store_id: string;
+          store_name: string;
+        }[];
+      };
       household_summary: { Args: { p_household_id: string }; Returns: Json };
       import_invoice: { Args: { p: Json }; Returns: Json };
       join_household: { Args: { p_code: string }; Returns: string };

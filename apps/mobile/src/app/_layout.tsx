@@ -69,6 +69,7 @@ function RootNavigator() {
         <Stack.Screen name="import" />
         <Stack.Screen name="purchases/[id]" />
         <Stack.Screen name="products/[id]" />
+        <Stack.Screen name="stores/[id]" />
         <Stack.Screen name="lists/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
