@@ -1,33 +1,25 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useAuthSession } from '@/features/auth/auth-session';
-import { useApiHealth, useMe } from '@/features/identity/api';
-import { ApiError } from '@/lib/api';
 import { env } from '@/lib/config/env';
 
 /**
- * Developer-facing screen used while the product screens are being built: proves the app reaches
- * the API (public health probe) and shows how the API answers an authenticated call (/api/v1/me)
- * with the current session.
+ * Temporary first screen used while product screens are being built. It proves Supabase Auth is
+ * configured and gives the user a working email/password session.
  */
 export function ConnectionScreen() {
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   const { colorScheme, toggleColorScheme } = useColorScheme();
   const session = useAuthSession();
-  const health = useApiHealth();
-  const me = useMe();
-
-  const refresh = () => {
-    queryClient.invalidateQueries();
-  };
-
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [authError, setAuthError] = React.useState<string | null>(null);
+  const [authBusy, setAuthBusy] = React.useState(false);
   return (
     <ScrollView
       className="flex-1 bg-background"
@@ -37,40 +29,79 @@ export function ConnectionScreen() {
         <Text className="font-sans-bold text-4xl tracking-tight text-foreground">
           Smart Compras
         </Text>
-        <Text variant="muted">Verificação de conexão com a API</Text>
+        <Text variant="muted">Sua conta e seus dados ficam no Supabase</Text>
       </View>
 
-      <Section title="Servidor">
-        <Row label="Endereço" value={env.apiUrl} />
-        <Row
-          label="Estado"
-          value={describeHealth(health)}
-          tone={health.isError ? 'bad' : health.data ? 'good' : 'neutral'}
-        />
+      <Section title="Supabase">
+        <Row label="Projeto" value={env.supabaseUrl} />
+        <Row label="Estado" value={session.status === 'loading' ? 'Conectando…' : 'Configurado'} tone="good" />
       </Section>
 
       <Section title="Sessão">
         <Row label="Login" value={describeSession(session.status)} />
-        <Row
-          label="GET /api/v1/me"
-          value={describeMe(me)}
-          tone={me.isSuccess ? 'good' : me.isError ? 'warn' : 'neutral'}
-        />
-        {me.error instanceof ApiError && me.error.requestId ? (
-          <Row label="Request id" value={me.error.requestId} />
-        ) : null}
+        {session.status === 'signed-in' ? (
+          <>
+            <Row label="E-mail" value={session.email ?? 'Sem e-mail'} />
+            <Button variant="outline" onPress={() => session.signOut()}>
+              <Text>Sair</Text>
+            </Button>
+          </>
+        ) : (
+          <>
+            <TextInput
+              className="rounded-md border border-border bg-background px-3 py-3 text-foreground"
+              autoCapitalize="none"
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder="E-mail"
+              placeholderTextColor="#6B756D"
+              value={email}
+            />
+            <TextInput
+              className="rounded-md border border-border bg-background px-3 py-3 text-foreground"
+              onChangeText={setPassword}
+              placeholder="Senha"
+              placeholderTextColor="#6B756D"
+              secureTextEntry
+              value={password}
+            />
+            {authError ? <Text className="text-destructive">{authError}</Text> : null}
+            <View className="flex-row gap-3">
+              <Button disabled={authBusy} onPress={() => authenticate('sign-in')}>
+                <Text>Entrar</Text>
+              </Button>
+              <Button disabled={authBusy} variant="outline" onPress={() => authenticate('sign-up')}>
+                <Text>Criar conta</Text>
+              </Button>
+            </View>
+          </>
+        )}
       </Section>
 
       <View className="flex-row gap-3">
-        <Button onPress={refresh} disabled={health.isFetching || me.isFetching}>
-          <Text>Verificar de novo</Text>
-        </Button>
         <Button variant="outline" onPress={toggleColorScheme}>
           <Text>{colorScheme === 'dark' ? 'Tema claro' : 'Tema escuro'}</Text>
         </Button>
       </View>
     </ScrollView>
   );
+
+  async function authenticate(action: 'sign-in' | 'sign-up') {
+    setAuthError(null);
+    setAuthBusy(true);
+    try {
+      if (!email.trim() || password.length < 6) {
+        throw new Error('Informe um e-mail e uma senha com pelo menos 6 caracteres.');
+      }
+      const needsConfirmation =
+        action === 'sign-up' ? await session.signUp(email.trim(), password) : (await session.signIn(email.trim(), password), false);
+      if (needsConfirmation) setAuthError('Confira seu e-mail para confirmar a conta.');
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Não foi possível autenticar.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -102,14 +133,6 @@ function Row({ label, value, tone = 'neutral' }: { label: string; value: string;
   );
 }
 
-function describeHealth(health: ReturnType<typeof useApiHealth>): string {
-  if (health.isPending) return 'Consultando…';
-  if (health.isError) return errorText(health.error);
-  return health.data?.status === 'UP'
-    ? 'Online'
-    : `Respondeu ${health.data?.status ?? 'sem status'}`;
-}
-
 function describeSession(status: ReturnType<typeof useAuthSession>['status']): string {
   switch (status) {
     case 'loading':
@@ -117,22 +140,6 @@ function describeSession(status: ReturnType<typeof useAuthSession>['status']): s
     case 'signed-in':
       return 'Conectado';
     case 'signed-out':
-      return 'Nenhum usuário conectado (Firebase entra na Task 10)';
+      return 'Nenhum usuário conectado';
   }
-}
-
-function describeMe(me: ReturnType<typeof useMe>): string {
-  if (me.isPending) return 'Consultando…';
-  if (me.isError) {
-    const error = me.error;
-    if (error instanceof ApiError && error.status !== undefined) {
-      return `${error.status}: ${error.message}`;
-    }
-    return errorText(error);
-  }
-  return `${me.data.uid}${me.data.email ? ` (${me.data.email})` : ''}`;
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : 'Erro desconhecido';
 }

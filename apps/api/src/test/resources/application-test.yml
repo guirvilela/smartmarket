@@ -1,9 +1,10 @@
 # Datasource and JWK set URI are injected by TestInfrastructureInitializer (embedded PostgreSQL + WireMock).
 smartcompras:
   security:
-    firebase:
-      project-id: smart-compras-test
+    supabase:
+      project-url: http://localhost
       jwk-set-uri: http://localhost/placeholder-overridden-by-initializer
+      audience: authenticated
       clock-skew: PT60S
 
 springdoc:

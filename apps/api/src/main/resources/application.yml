@@ -7,6 +7,7 @@ spring:
     virtual:
       enabled: true
   datasource:
+    # Supabase is configured through DB_URL; local development keeps the existing PostgreSQL default.
     url: ${DB_URL:jdbc:postgresql://localhost:5432/smartcompras}
     username: ${DB_USERNAME:smartcompras}
     password: ${DB_PASSWORD:}
@@ -68,9 +69,10 @@ management:
 
 smartcompras:
   security:
-    firebase:
-      project-id: ${FIREBASE_PROJECT_ID}
-      jwk-set-uri: https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com
+    supabase:
+      project-url: ${SUPABASE_URL}
+      jwk-set-uri: ${SUPABASE_JWKS_URL:${SUPABASE_URL}/auth/v1/.well-known/jwks.json}
+      audience: ${SUPABASE_JWT_AUDIENCE:authenticated}
       clock-skew: PT60S
 
 springdoc:

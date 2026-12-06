@@ -25,14 +25,14 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 
 /**
- * Stand-in for Firebase's JWK endpoint. Serves the public half of a test RSA key through WireMock and mints
- * ID tokens with the same claim layout Firebase produces, so the real decoder and validators are exercised.
+ * Stand-in for Supabase's JWK endpoint. Serves the public half of a test RSA key through WireMock and mints
+ * access tokens with the same core claim layout Supabase produces.
  */
 public final class FirebaseJwksStub {
 
 	public static final String PROJECT_ID = "smart-compras-test";
 
-	public static final String ISSUER = "https://securetoken.google.com/" + PROJECT_ID;
+	public static final String ISSUER = "http://localhost/auth/v1";
 
 	public static final String JWKS_PATH = "/jwks";
 
@@ -115,15 +115,12 @@ public final class FirebaseJwksStub {
 	public static JWTClaimsSet claims(Consumer<JWTClaimsSet.Builder> customizer) {
 		Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 		JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder().issuer(ISSUER)
-			.audience(PROJECT_ID)
+			.audience("authenticated")
 			.subject("uid-test-user")
 			.issueTime(Date.from(now))
 			.expirationTime(Date.from(now.plus(1, ChronoUnit.HOURS)))
-			.claim("auth_time", now.getEpochSecond())
 			.claim("email", "tester@example.com")
 			.claim("email_verified", true)
-			.claim("firebase",
-					Map.of("sign_in_provider", "password", "identities", Map.of("email", List.of("tester@example.com"))));
 		customizer.accept(builder);
 		return builder.build();
 	}

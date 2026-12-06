@@ -7,7 +7,7 @@ import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 
 /**
- * Points the application at the shared embedded PostgreSQL and the stubbed Firebase JWK set. Using one
+ * Points the application at the shared embedded PostgreSQL and the stubbed Supabase JWK set. Using one
  * initializer for every integration test keeps the Spring test context cacheable across test classes.
  */
 public class TestInfrastructureInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
@@ -20,7 +20,7 @@ public class TestInfrastructureInitializer implements ApplicationContextInitiali
 			.of("spring.datasource.url=" + EmbeddedPostgresServer.jdbcUrl(postgres),
 					"spring.datasource.username=" + EmbeddedPostgresServer.USERNAME,
 					"spring.datasource.password=" + EmbeddedPostgresServer.PASSWORD,
-					"smartcompras.security.firebase.jwk-set-uri=" + jwks.jwkSetUri())
+					"smartcompras.security.supabase.jwk-set-uri=" + jwks.jwkSetUri())
 			.applyTo(context);
 	}
 

@@ -12,17 +12,16 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.web.client.RestTemplate;
 
 /**
- * Builds the {@link JwtDecoder} that verifies Firebase ID tokens: RS256 signature against the Google
- * JWK set, followed by the {@link FirebaseTokenValidators} claim checks.
+ * Builds the {@link JwtDecoder} that verifies Supabase Auth access tokens against the project's JWKS.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(FirebaseProperties.class)
+@EnableConfigurationProperties(SupabaseProperties.class)
 class FirebaseJwtDecoderConfiguration {
 
 	private static final Duration JWKS_TIMEOUT = Duration.ofSeconds(5);
 
 	@Bean
-	JwtDecoder firebaseJwtDecoder(FirebaseProperties properties) {
+	JwtDecoder supabaseJwtDecoder(SupabaseProperties properties) {
 		SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
 		requestFactory.setConnectTimeout(JWKS_TIMEOUT);
 		requestFactory.setReadTimeout(JWKS_TIMEOUT);
@@ -30,7 +29,7 @@ class FirebaseJwtDecoderConfiguration {
 			.jwsAlgorithm(SignatureAlgorithm.RS256)
 			.restOperations(new RestTemplate(requestFactory))
 			.build();
-		decoder.setJwtValidator(FirebaseTokenValidators.create(properties));
+		decoder.setJwtValidator(SupabaseTokenValidators.create(properties));
 		return decoder;
 	}
 

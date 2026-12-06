@@ -64,13 +64,13 @@ class SecurityIntegrationTest {
 	}
 
 	@Test
-	void validFirebaseTokenReturnsCaller() {
+	void validSupabaseTokenReturnsCaller() {
 		MvcTestResult result = this.mvc.get().uri(ME).header(HttpHeaders.AUTHORIZATION, bearer(JWKS.validToken())).exchange();
 		assertThat(result).hasStatusOk().hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON);
 		assertThat(result).bodyJson().extractingPath("$.uid").isEqualTo("uid-test-user");
 		assertThat(result).bodyJson().extractingPath("$.email").isEqualTo("tester@example.com");
 		assertThat(result).bodyJson().extractingPath("$.emailVerified").isEqualTo(true);
-		assertThat(result).bodyJson().extractingPath("$.signInProvider").isEqualTo("password");
+		assertThat(result).bodyJson().extractingPath("$.signInProvider").isNull();
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -92,12 +92,9 @@ class SecurityIntegrationTest {
 					.expirationTime(Date.from(now.minus(2, ChronoUnit.HOURS)))))),
 				Arguments.of("issued in the future", supplier(() -> JWKS.token((claims) -> claims
 					.issueTime(Date.from(now.plus(10, ChronoUnit.MINUTES)))))),
-				Arguments.of("auth_time in the future", supplier(() -> JWKS.token((claims) -> claims
-					.claim("auth_time", now.plus(10, ChronoUnit.MINUTES).getEpochSecond())))),
-				Arguments.of("missing auth_time", supplier(() -> JWKS.token((claims) -> claims.claim("auth_time", null)))),
 				Arguments.of("audience of another project", supplier(() -> JWKS.token((claims) -> claims.audience("other-project")))),
 				Arguments.of("issuer of another project", supplier(() -> JWKS.token((claims) -> claims
-					.issuer("https://securetoken.google.com/other-project")))),
+					.issuer("https://other-project.supabase.co/auth/v1")))),
 				Arguments.of("empty subject", supplier(() -> JWKS.token((claims) -> claims.subject("")))),
 				Arguments.of("signed by an unknown key", supplier(JWKS::tokenSignedByUnknownKey)),
 				Arguments.of("symmetric algorithm", supplier(JWKS::tokenWithSymmetricAlgorithm)),

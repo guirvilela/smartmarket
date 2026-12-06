@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 @ConditionalOnProperty(name = "springdoc.api-docs.enabled", havingValue = "true")
 class OpenApiConfiguration {
 
-	static final String BEARER_SCHEME = "firebaseIdToken";
+	static final String BEARER_SCHEME = "supabaseAccessToken";
 
 	@Bean
 	OpenAPI smartComprasOpenApi() {

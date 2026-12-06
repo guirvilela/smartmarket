@@ -3,31 +3,27 @@
  * are public by definition: never place secrets here.
  */
 export interface Env {
-  apiUrl: string;
+  supabaseUrl: string;
+  supabasePublishableKey: string;
 }
 
-const ANDROID_EMULATOR_HOST_URL = 'http://10.0.2.2:8080';
+const DEFAULT_SUPABASE_URL = 'https://qrbshrvumrngyucwnqqj.supabase.co';
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Sn2-5ccICFACIk9uZzS2YA_fs-ucpyU';
 
 export function resolveEnv(
   source: Record<string, string | undefined> = process.env,
   isDevelopment: boolean = __DEV__
 ): Env {
-  const configured = source.EXPO_PUBLIC_API_URL?.trim();
-  const apiUrl = configured && configured.length > 0 ? configured : undefined;
-
-  if (!apiUrl) {
-    if (isDevelopment) {
-      return { apiUrl: ANDROID_EMULATOR_HOST_URL };
-    }
-    throw new Error('EXPO_PUBLIC_API_URL is required for production builds');
+  const supabaseUrl = source.EXPO_PUBLIC_SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL;
+  const supabasePublishableKey =
+    source.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
+  if (!/^https:\/\//i.test(supabaseUrl)) {
+    throw new Error('EXPO_PUBLIC_SUPABASE_URL must use https://');
   }
-  if (!/^https?:\/\//i.test(apiUrl)) {
-    throw new Error(`EXPO_PUBLIC_API_URL must start with http:// or https:// (got "${apiUrl}")`);
+  if (!supabasePublishableKey) {
+    throw new Error('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required');
   }
-  if (!isDevelopment && !apiUrl.toLowerCase().startsWith('https://')) {
-    throw new Error('EXPO_PUBLIC_API_URL must use https:// in production builds');
-  }
-  return { apiUrl: apiUrl.replace(/\/+$/, '') };
+  return { supabaseUrl: supabaseUrl.replace(/\/+$/, ''), supabasePublishableKey };
 }
 
 export const env: Env = resolveEnv();

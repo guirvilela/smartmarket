@@ -37,6 +37,7 @@ npm run android                                 # dev client no emulador/celular
 
 - [Regras de domínio](docs/business-rules.md)
 - [Desenvolvimento local](docs/local-development.md)
+- [Configuração do Supabase](docs/supabase-setup.md)
 - [Infraestrutura (Docker, Jenkins)](infrastructure/README.md)
 - [Firebase Authentication](docs/firebase-setup.md)
 - [QR Code da NFC-e](docs/nfce-qr-code.md)
