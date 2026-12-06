@@ -6,9 +6,9 @@ Este documento registra regras de produto acordadas para o catálogo, a importa�
 
 - O catálogo canônico de produtos é compartilhado entre todos os usuários.
 - Compras importadas por QR Code fornecem observações para manter os dados do catálogo e os preços atualizados.
-- Cerca de cinco compras distintas do mesmo produto, com preços diferentes, servem como referência para avaliar uma atualização.
+- Cerca de cinco compras distintas do mesmo produto, com preços diferentes, disparam a atualização automática dos dados compartilhados de catálogo e preço.
 - Observações de preço são históricas e append-only: uma nova compra acrescenta um preço, nunca sobrescreve os anteriores.
-- Ainda precisa ser definido se o limiar de cinco observações atualiza o catálogo automaticamente ou apenas solicita revisão, e como contar preços distintos.
+- Ainda precisa ser definido como contar as cinco compras e determinar que os preços são diferentes para acionar a atualização automática.
 
 ## Importação de NFC-e
 
