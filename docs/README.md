@@ -3,6 +3,7 @@
 - [Configuração do Supabase](supabase-setup.md): projeto, migrações, autenticação, variáveis do app.
 - [Desenvolvimento local](local-development.md): ferramentas, Expo Go, validação de migrações sem Docker.
 - [QR Code da NFC-e](nfce-qr-code.md): chave de acesso, leiautes 2/3, portais por UF e allowlist.
+- [Regras de domínio](business-rules.md): catálogo compartilhado, deduplicação de notas por fingerprint, exclusão de dados.
 - [Direção visual do app](mobile-design-proposal.md): tokens, tipografia, estrutura de telas.
 - Architecture Decision Records em [`adr/`](adr/): uma decisão por arquivo, numeração sequencial, status
   `proposto | aceito | substituído por ADR-nnnn`.
