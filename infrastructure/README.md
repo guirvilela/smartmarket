@@ -27,7 +27,7 @@ curl http://localhost:8080/actuator/health
 
 Comportamento:
 
-- PostgreSQL escuta apenas em `127.0.0.1:5432` no host; dados no volume `pgdata`.
+- PostgreSQL fica disponível no host em `127.0.0.1:15432` por padrão (`DB_HOST_PORT` em `infrastructure/.env` pode alterar a porta); dados no volume `pgdata`.
 - A API escuta em `0.0.0.0:8080` e aplica as migrações Flyway ao iniciar.
 - Perfil padrão `prod` (logs JSON, `forward-headers-strategy=framework`). Para ver Swagger no servidor,
   defina `SPRING_PROFILES_ACTIVE=dev` no `.env`, apenas em ambiente de desenvolvimento.
