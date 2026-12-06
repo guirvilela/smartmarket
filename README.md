@@ -35,6 +35,7 @@ npm run android                                 # dev client no emulador/celular
 
 ## Documentação
 
+- [Regras de domínio](docs/business-rules.md)
 - [Desenvolvimento local](docs/local-development.md)
 - [Infraestrutura (Docker, Jenkins)](infrastructure/README.md)
 - [Firebase Authentication](docs/firebase-setup.md)
