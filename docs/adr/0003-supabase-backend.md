@@ -36,9 +36,11 @@ com a chave anônima; toda proteção de dados vem de Row Level Security e de fu
 ### Modelo
 
 `profiles`, `households` (famílias), `household_members`, `household_invites`; `stores`; `products`,
-`product_aliases`, `store_product_codes`; `invoices`, `invoice_items`, `price_records` (append-only, sem
-dados pessoais, legível por todos os usuários autenticados para a comparação entre mercados);
-`shopping_lists`, `shopping_list_items`. Funções públicas: `import_invoice`, `product_stats`,
+`product_aliases`, `store_product_codes`; `invoices`, `invoice_items`, `price_records` (append-only, sem dados
+pessoais e sem referência à compra que os originou, legível por todos os usuários autenticados para a
+comparação entre mercados);
+`invoice_fingerprints` (SHA-256 da chave, sem dono: mantém a regra "uma nota só entra uma vez" mesmo após a
+exclusão do histórico; ver `docs/business-rules.md`); `shopping_lists`, `shopping_list_items`. Funções públicas: `import_invoice`, `product_stats`,
 `household_summary`, `compare_shopping_list`, `create_household_invite`, `join_household`, `enrich_store`.
 View `product_latest_store_prices`. Helpers em schema `private` (não exposto pela API).
 

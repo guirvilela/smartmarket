@@ -104,6 +104,22 @@ export type Database = {
         };
         Relationships: [];
       };
+      invoice_fingerprints: {
+        Row: {
+          fingerprint: string;
+          first_imported_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          fingerprint: string;
+          first_imported_at?: string;
+        };
+        Update: {
+          fingerprint?: string;
+          first_imported_at?: string;
+        };
+        Relationships: [];
+      };
       invoice_items: {
         Row: {
           description: string;
@@ -257,7 +273,6 @@ export type Database = {
           base_unit_price: number;
           created_at: string;
           id: string;
-          invoice_item_id: string | null;
           observed_at: string;
           product_id: string;
           store_id: string;
@@ -271,7 +286,6 @@ export type Database = {
           base_unit_price: number;
           created_at?: string;
           id?: string;
-          invoice_item_id?: string | null;
           observed_at: string;
           product_id: string;
           store_id: string;
@@ -284,7 +298,6 @@ export type Database = {
           base_unit_price?: number;
           created_at?: string;
           id?: string;
-          invoice_item_id?: string | null;
           observed_at?: string;
           product_id?: string;
           store_id?: string;
@@ -293,13 +306,6 @@ export type Database = {
           unit_price_source?: string;
         };
         Relationships: [
-          {
-            foreignKeyName: 'price_records_invoice_item_id_fkey';
-            columns: ['invoice_item_id'];
-            isOneToOne: false;
-            referencedRelation: 'invoice_items';
-            referencedColumns: ['id'];
-          },
           {
             foreignKeyName: 'price_records_product_id_fkey';
             columns: ['product_id'];

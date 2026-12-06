@@ -87,6 +87,14 @@ quando o HTML real chegar, substituir o fixture e ajustar seletores.
   ousado. Abas: Início · Compras · Listas · Conta, com botão central "Escanear nota".
   Detalhes em `docs/mobile-design-proposal.md`.
 
+## Projeto Supabase (desenvolvimento)
+
+URL `https://qrbshrvumrngyucwnqqj.supabase.co`, ref `qrbshrvumrngyucwnqqj`, publishable key
+`sb_publishable_Sn2-5ccICFACIk9uZzS2YA_fs-ucpyU` (embutida em `src/lib/config/env.ts`; é pública). Senha do
+banco e service_role nunca no repositório. Regras de domínio acordadas em `docs/business-rules.md`
+(catálogo compartilhado; nota importada uma única vez no sistema via fingerprint SHA-256 da chave, que
+sobrevive à exclusão; preços sem vínculo com conta/compra; exclusão apaga só dados pessoais).
+
 ## Estado atual (06/12/2026)
 
 Concluído e no GitHub:
@@ -102,14 +110,16 @@ Concluído e no GitHub:
   com 124 testes; 137 testes no total, typecheck e lint verdes; `expo export` fecha o bundle.
 - Removidos: `apps/api`, `infrastructure/`, `docs/firebase-setup.md`.
 
-**Nada foi testado contra um projeto Supabase real nem em dispositivo** nesta sessão: faltavam as
-credenciais. O fluxo ponta a ponta (login → scanner → portal MG → importação) precisa ser exercitado assim
-que o projeto existir.
+Testado no emulador (Expo Go, SDK 58): a tela de login renderiza com a fonte e os tokens corretos e o
+Supabase Auth do projeto real responde (`AUTH_INVALID_CREDENTIALS` para senha errada). **As migrações ainda
+não foram aplicadas ao projeto remoto** (falta a senha do banco / `supabase link`): cadastro funciona, mas
+telas que leem tabelas falharão até o `db push`. Depois dele, exercitar login → scanner → portal MG →
+importação de ponta a ponta.
 
 ## Pendências que dependem do Guilherme
 
-1. Criar o projeto Supabase e aplicar as migrações (`docs/supabase-setup.md`), ou passar `project ref` +
-   senha do banco para o assistente fazer `supabase link`/`db push`. Preencher `apps/mobile/.env`.
+1. Aplicar as migrações ao projeto: `npx supabase@3 login && npx supabase@3 link --project-ref
+   qrbshrvumrngyucwnqqj && npx supabase@3 db push` na raiz (ou passar a senha do banco ao assistente).
 2. HTML real da nota de MG (salvar a página da nota após o Turnstile/Visualizar) para substituir o fixture
    sintético e validar `parseMgReceiptHtml`. A nota da compra de hoje serve.
 3. Decidir sobre Google Sign-In (precisa de credenciais OAuth no Google Cloud).

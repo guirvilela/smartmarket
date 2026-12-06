@@ -1,6 +1,26 @@
 -- Purchases imported from NFC-e documents and the append-only price history derived from them.
 -- Invoices and their items belong to a household; price records carry no personal data and are shared
 -- by every signed-in user so that "where is it cheaper" works across families.
+--
+-- Rules from docs/business-rules.md: a document is imported once system-wide; the registry keeps only a
+-- fingerprint of the access key (no plaintext, no owner) so the rule survives deletion of the personal
+-- history; price observations are stored apart from the document and without any link to the account or
+-- purchase that produced them.
+
+create table public.invoice_fingerprints (
+  fingerprint bytea primary key check (octet_length(fingerprint) = 32),
+  first_imported_at timestamptz not null default now()
+);
+
+create or replace function private.access_key_fingerprint(p_key text)
+returns bytea
+language sql
+immutable
+set search_path = ''
+as $$
+  select extensions.digest('nfce:' || p_key, 'sha256');
+$$;
+
 
 create table public.invoices (
   id uuid primary key default gen_random_uuid(),
@@ -46,7 +66,6 @@ create table public.price_records (
   id uuid primary key default gen_random_uuid(),
   product_id uuid not null references public.products (id) on delete cascade,
   store_id uuid not null references public.stores (id) on delete cascade,
-  invoice_item_id uuid references public.invoice_items (id) on delete set null,
   observed_at timestamptz not null,
   unit text not null,
   unit_price numeric(14, 4) not null check (unit_price >= 0),
@@ -58,8 +77,7 @@ create table public.price_records (
 create index price_records_product_observed_idx on public.price_records (product_id, observed_at desc);
 create index price_records_store_product_idx on public.price_records (store_id, product_id, observed_at desc);
 
--- Price history is never rewritten. The only permitted update is the FK reset performed when a purchase
--- is deleted (LGPD); everything else is rejected.
+-- Price history is never rewritten.
 create or replace function private.protect_price_records()
 returns trigger
 language plpgsql
@@ -69,10 +87,7 @@ begin
   if tg_op = 'DELETE' then
     raise exception 'O histórico de preços não pode ser apagado.' using hint = 'PRICE_HISTORY_IMMUTABLE';
   end if;
-  if (to_jsonb(new) - 'invoice_item_id') <> (to_jsonb(old) - 'invoice_item_id') or new.invoice_item_id is not null then
-    raise exception 'O histórico de preços não pode ser alterado.' using hint = 'PRICE_HISTORY_IMMUTABLE';
-  end if;
-  return new;
+  raise exception 'O histórico de preços não pode ser alterado.' using hint = 'PRICE_HISTORY_IMMUTABLE';
 end;
 $$;
 
@@ -104,7 +119,8 @@ $$;
 --                "quantity": 1.888, "unit": "KG", "total_amount": 33.95, "unit_price": null } ],
 --   "document_path": "household-id/access-key.html" | null
 -- }
--- Idempotent per access key within the household. Returns {"invoice_id": uuid, "already_imported": bool}.
+-- Idempotent per access key within the household; a key already imported elsewhere (or imported and later
+-- deleted) is rejected through the fingerprint registry. Returns {"invoice_id": uuid, "already_imported": bool}.
 create or replace function public.import_invoice(p jsonb)
 returns jsonb
 language plpgsql
@@ -174,6 +190,9 @@ begin
     end if;
     raise exception 'Esta nota já foi importada por outra conta.' using hint = 'INVOICE_ALREADY_IMPORTED';
   end if;
+  if exists (select 1 from public.invoice_fingerprints f where f.fingerprint = private.access_key_fingerprint(v_key)) then
+    raise exception 'Esta nota já foi importada antes e não pode ser registrada de novo.' using hint = 'INVOICE_ALREADY_IMPORTED';
+  end if;
 
   if v_items is null or jsonb_typeof(v_items) <> 'array' or jsonb_array_length(v_items) = 0 then
     raise exception 'A nota não tem itens.' using hint = 'INVOICE_WITHOUT_ITEMS';
@@ -207,6 +226,8 @@ begin
     raise exception 'O CNPJ do estabelecimento não corresponde à chave de acesso.' using hint = 'STORE_CNPJ_MISMATCH';
   end if;
   v_store_id := private.upsert_store(v_store);
+
+  insert into public.invoice_fingerprints (fingerprint) values (private.access_key_fingerprint(v_key));
 
   insert into public.invoices (household_id, imported_by, access_key, store_id, issued_at, issued_at_source, items_total,
                                discount_amount, other_amount, total_amount, items_count, source, environment, document_path)
@@ -276,10 +297,8 @@ begin
       v_base_unit := 'UN'; v_base_price := v_unit_price;
     end if;
 
-    insert into public.price_records (product_id, store_id, invoice_item_id, observed_at, unit, unit_price, unit_price_source,
-                                      base_unit, base_unit_price)
-    values (v_match.product_id, v_store_id, v_item_id, v_issued, v_unit, v_unit_price, v_price_source, v_base_unit,
-            round(v_base_price, 4));
+    insert into public.price_records (product_id, store_id, observed_at, unit, unit_price, unit_price_source, base_unit, base_unit_price)
+    values (v_match.product_id, v_store_id, v_issued, v_unit, v_unit_price, v_price_source, v_base_unit, round(v_base_price, 4));
   end loop;
 
   return jsonb_build_object('invoice_id', v_invoice_id, 'already_imported', false);
@@ -368,6 +387,7 @@ $$;
 alter table public.invoices enable row level security;
 alter table public.invoice_items enable row level security;
 alter table public.price_records enable row level security;
+alter table public.invoice_fingerprints enable row level security;
 
 create policy "invoices: members read" on public.invoices
   for select to authenticated using (private.is_household_member(household_id));
@@ -381,6 +401,7 @@ create policy "price_records: authenticated read" on public.price_records
   for select to authenticated using (true);
 
 revoke all on table public.invoices, public.invoice_items, public.price_records from anon;
+revoke all on table public.invoice_fingerprints from anon, authenticated;
 revoke insert, update on table public.invoices from authenticated;
 revoke insert, update, delete on table public.invoice_items, public.price_records from authenticated;
 revoke all on public.product_latest_store_prices from anon;
