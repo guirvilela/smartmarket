@@ -26,9 +26,11 @@ import { useCurrentHousehold } from '@/features/households/api';
 import { useImportReceipt } from '@/features/purchases/api';
 import {
   parseWebViewMessage,
+  portalPhase,
   RECEIPT_CAPTURE_MESSAGE,
   RECEIPT_CAPTURE_NOW_SCRIPT,
   RECEIPT_CAPTURE_SCRIPT,
+  type PageStateMessage,
 } from '@/features/purchases/receipt-capture';
 import { formatCnpj, formatDateTime, formatQuantity, titleCase } from '@/lib/format';
 import { THEME } from '@/lib/theme';
@@ -75,8 +77,16 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
   // WebView<P> intersects its props with P; "object" keeps them intact (the default "undefined" collapses them to never).
   const webViewRef = React.useRef<WebView<object>>(null);
   const [step, setStep] = React.useState<Step>({ kind: 'portal' });
-  const [challengeVisible, setChallengeVisible] = React.useState(false);
+  const [pageState, setPageState] = React.useState<PageStateMessage | null>(null);
+  const [elapsedMs, setElapsedMs] = React.useState(0);
   const [blockedHost, setBlockedHost] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const startedAt = Date.now();
+    const timer = setInterval(() => setElapsedMs(Date.now() - startedAt), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const phase = portalPhase(pageState, elapsedMs);
 
   const portal = React.useMemo(() => portalOf(qrCode.accessKey.uf), [qrCode]);
   const url = React.useMemo(
@@ -99,7 +109,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
           setStep({ kind: 'error', error });
         }
       } else {
-        setChallengeVisible(message.challenge);
+        setPageState(message);
       }
     },
     [qrCode]
@@ -141,12 +151,18 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
       <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
         <View className="flex-1 gap-0.5">
           <Text className="font-sans-semibold text-base text-foreground">
-            Nota da SEFAZ {qrCode.accessKey.uf}
+            {phase === 'needs-person'
+              ? 'O portal pediu uma verificação'
+              : 'Lendo a nota no portal da SEFAZ'}
           </Text>
-          <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-            {challengeVisible
-              ? 'Conclua a verificação e toque em "Visualizar". O app não faz isso por você.'
-              : 'Quando a nota aparecer, os itens são lidos automaticamente.'}
+          <Text className="text-xs text-muted-foreground" numberOfLines={2}>
+            {phase === 'needs-person'
+              ? 'Marque a caixa da Cloudflare e toque em "Visualizar". Esse passo é do portal, não do app.'
+              : phase === 'reading'
+                ? 'Verificação concluída. Abrindo a nota e lendo os itens…'
+                : 'Isso leva alguns segundos. A nota fica no portal da SEFAZ ' +
+                  qrCode.accessKey.uf +
+                  '.'}
           </Text>
         </View>
         <Pressable

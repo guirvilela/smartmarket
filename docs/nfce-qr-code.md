@@ -54,3 +54,23 @@ abre `consultationUrl(portal, ambiente, payload)` em uma WebView restrita por `i
 (hosts do portal + `challenges.cloudflare.com`), o usuário conclui a verificação e toca em "Visualizar",
 e o HTML capturado passa por `parseMgReceiptHtml` antes de ir para a função `import_invoice` do banco,
 que valida de novo a chave (DV módulo 11 em SQL), o CNPJ contra a chave e a soma dos itens.
+
+## Por que existe uma verificação (Turnstile) e o que o app faz com ela
+
+O portal da SEFAZ-MG protege a consulta com um desafio da Cloudflare seguido do botão "Visualizar". Esse
+controle é do estado: não há API, chave ou convênio público que o dispense para uma consulta de consumidor,
+e serviços de "resolução de captcha" violam os termos do portal e a regra do projeto. O que o app faz:
+
+- Abre o portal oficial dentro do app (WebView restrita aos hosts da UF e da Cloudflare).
+- Deixa a Cloudflare decidir sozinha. Na maioria dos celulares ela aprova sem interação; quando aprova,
+  preenche o campo `cf-turnstile-response` e o script injetado toca em "Visualizar" pela pessoa.
+- Se a Cloudflare exigir a caixa interativa, o cabeçalho passa a instruir a pessoa depois de 8 s; o app
+  nunca marca a caixa.
+- Quando a tabela de itens aparece, o HTML é lido, revisado pela pessoa e importado.
+
+Alternativas sem o portal: XML da nota enviado pelo supermercado (importação planejada) e cadastro pela
+chave de acesso sem preços. Caminhos com certificado digital (Distribuição de DF-e) cobrem NF-e, não a
+NFC-e de consumidor, pelo que se sabe; a confirmar se algum dia fizer sentido.
+
+Observação de teste: emuladores antigos (WebView Chrome 83, imagem Android 11) ficam presos em
+"Verifying…"; use um celular atual ou uma imagem Android 15.

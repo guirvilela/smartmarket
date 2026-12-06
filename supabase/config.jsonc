@@ -32,7 +32,7 @@
       "enabled": false,
       // Paths to self-signed certificate pair.
       // "cert_path": "../certs/my-cert.pem",
-      // "key_path": "../certs/my-key.pem",
+      // "key_path": "../certs/my-key.pem"
     }
   },
 
@@ -49,18 +49,6 @@
     // OrioleDB version to use as the Postgres storage engine. Leave empty to use the default engine.
     "orioledb_version": "",
 
-    "pooler": {
-      "enabled": false,
-      // Port to use for the local connection pooler.
-      "port": 54329,
-      // Specifies when a server connection can be reused by other clients.
-      // Configure one of the supported pooler modes: `transaction`, `session`.
-      "pool_mode": "transaction",
-      // How many server connections to allow per user/database pair.
-      "default_pool_size": 20,
-      // Maximum number of client connections allowed.
-      "max_client_conn": 100
-    },
 
     // "vault": {
     //   "secret_key": "env(SECRET_VALUE)"
@@ -96,7 +84,7 @@
     // Uncomment to reject non-secure connections to the database.
     // "ssl_enforcement": {
     //   "enabled": true
-    // },
+    // }
   },
 
   "realtime": {
@@ -104,7 +92,7 @@
     // Bind realtime via either IPv4 or IPv6. (default: IPv4)
     // "ip_version": "IPv6",
     // The maximum length in bytes of HTTP request headers. (default: 4096)
-    // "max_header_length": 4096,
+    // "max_header_length": 4096
   },
 
   "studio": {
@@ -127,13 +115,11 @@
     // "smtp_port": 54325,
     // "pop3_port": 54326,
     // "admin_email": "admin@email.com",
-    // "sender_name": "Admin",
+    // "sender_name": "Admin"
   },
 
   "storage": {
     "enabled": true,
-    // The maximum file size allowed (e.g. "5MB", "500KB").
-    "file_size_limit": "2MiB",
 
     // Uncomment to configure local storage buckets
     // "buckets": {
@@ -166,27 +152,13 @@
       // Analytics Buckets is available to Supabase Pro plan.
       // "buckets": {
       //   "my-warehouse": {}
-      // },
-    },
-
-    // Store vector embeddings in S3 for large and durable datasets
-    "vector": {
-      "enabled": true,
-      "max_buckets": 10,
-      "max_indexes": 5,
-
-      // Vector Buckets is available to Supabase Pro plan.
-      // "buckets": {
-      //   "documents-openai": {}
-      // },
+      // }
     }
+
   },
 
   "auth": {
     "enabled": true,
-    // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
-    // in emails.
-    "site_url": "http://127.0.0.1:3000",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
@@ -210,9 +182,6 @@
     "enable_manual_linking": false,
     // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
     "minimum_password_length": 8,
-    // Passwords that do not meet the following requirements will be rejected as weak. Supported values
-    // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
-    "password_requirements": "",
 
     // Configure passkey sign-ins.
     // "passkey": {
@@ -261,13 +230,6 @@
       "enable_confirmations": false,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.
       "secure_password_change": false,
-      // If enabled, users will need to provide their current password to change their password, unless
-      // they signed in with a one-time password, magic link, or recovery link.
-      // "require_current_password": true,
-      // Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-      "max_frequency": "1s",
-      // Number of characters used in the email OTP.
-      "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
       "otp_expiry": 3600,
 
@@ -297,35 +259,9 @@
       //     "subject": "Your password has been changed",
       //     "content_path": "./supabase/templates/password_changed_notification.html"
       //   }
-      // },
+      // }
     },
 
-    "sms": {
-      // Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.
-      // To block new signups only, set enable_signup = false under [auth] instead.
-      "enabled": false,
-      // If enabled, users need to confirm their phone number before signing in.
-      "enable_confirmations": false,
-      // Template for sending OTP to users
-      "template": "Your code is {{ .Code }}",
-      // Controls the minimum amount of time that must pass before sending another sms otp.
-      "max_frequency": "5s",
-
-      // Use pre-defined map of phone number to OTP for testing.
-      // Keys are the phone number with country code and without the + prefix.
-      // "test_otp": {
-      //   "14152127777": "123456"
-      // },
-
-      // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
-      "twilio": {
-        "enabled": false,
-        "account_sid": "",
-        "message_service_sid": "",
-        // DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
-        "auth_token": "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
-      }
-    },
 
     // Configure logged in session timeouts.
     // "sessions": {
@@ -348,32 +284,6 @@
     //   }
     // },
 
-    // Multi-factor-authentication is available to Supabase Pro plan.
-    "mfa": {
-      // Control how many MFA factors can be enrolled at once per user.
-      "max_enrolled_factors": 10,
-
-      // Control MFA via App Authenticator (TOTP)
-      "totp": {
-        "enroll_enabled": false,
-        "verify_enabled": false
-      },
-
-      // Configure MFA via Phone Messaging
-      "phone": {
-        "enroll_enabled": false,
-        "verify_enabled": false,
-        "otp_length": 6,
-        "template": "Your code is {{ .Code }}",
-        "max_frequency": "5s"
-      },
-
-      // Configure MFA via WebAuthn
-      // "web_authn": {
-      //   "enroll_enabled": true,
-      //   "verify_enabled": true
-      // },
-    },
 
     // Use an external OAuth provider. The full list of providers are: `apple`, `azure`, `bitbucket`,
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
@@ -406,35 +316,35 @@
       // Allow Ethereum wallet holders to sign in to your project via the Sign in with Ethereum (SIWE, EIP-4361) standard.
       // "ethereum": {
       //   "enabled": true
-      // },
+      // }
     },
 
     // Use Firebase Auth as a third-party provider alongside Supabase Auth.
     "third_party": {
       "firebase": {
         "enabled": false,
-        // "project_id": "my-firebase-project",
+        // "project_id": "my-firebase-project"
       },
 
       // Use Auth0 as a third-party provider alongside Supabase Auth.
       "auth0": {
         "enabled": false,
         // "tenant": "my-auth0-tenant",
-        // "tenant_region": "us",
+        // "tenant_region": "us"
       },
 
       // Use AWS Cognito (Amplify) as a third-party provider alongside Supabase Auth.
       "aws_cognito": {
         "enabled": false,
         // "user_pool_id": "my-user-pool-id",
-        // "user_pool_region": "us-east-1",
+        // "user_pool_region": "us-east-1"
       },
 
       // Use Clerk as a third-party provider alongside Supabase Auth.
       "clerk": {
         "enabled": false,
         // Obtain from https://clerk.com/setup/supabase
-        // "domain": "example.clerk.accounts.dev",
+        // "domain": "example.clerk.accounts.dev"
       }
     },
 
@@ -462,7 +372,7 @@
 
     // "secrets": {
     //   "secret_key": "env(SECRET_VALUE)"
-    // },
+    // }
   },
 
   "analytics": {
@@ -492,7 +402,7 @@
       // JSON string passed through to pg-delta SQL formatting. When omitted, SQL is
       // formatted with uppercase keywords, indent 2, max width 180, trailing commas,
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
-      // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
+      // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
     }
   }
 }

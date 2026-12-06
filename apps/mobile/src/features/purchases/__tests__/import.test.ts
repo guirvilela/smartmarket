@@ -1,7 +1,12 @@
 import { parseAccessKey, parseMgReceiptHtml, parseNfceQrCode } from '@/features/fiscal';
 import RECEIPT_HTML from '@/features/fiscal/__fixtures__/mg-synthetic-receipt.html';
 import { buildImportPayload, documentPathFor } from '@/features/purchases/api';
-import { parseWebViewMessage, RECEIPT_CAPTURE_SCRIPT } from '@/features/purchases/receipt-capture';
+import {
+  CHALLENGE_PATIENCE_MS,
+  parseWebViewMessage,
+  portalPhase,
+  RECEIPT_CAPTURE_SCRIPT,
+} from '@/features/purchases/receipt-capture';
 
 const QR =
   'https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml?p=31261221414958002061650050005379711951134300%7C3%7C1';
@@ -59,14 +64,32 @@ describe('WebView capture messages', () => {
     expect(parseWebViewMessage(JSON.stringify({ type: 'page-state', challenge: true }))).toEqual({
       type: 'page-state',
       challenge: true,
+      token: false,
+      submitted: false,
     });
     expect(parseWebViewMessage(JSON.stringify({ type: 'receipt-html', html: 42 }))).toBeNull();
     expect(parseWebViewMessage('not json')).toBeNull();
     expect(parseWebViewMessage('"string"')).toBeNull();
   });
 
-  it('injected script looks for the receipt table and ends with a boolean', () => {
+  it('injected script looks for the receipt table, submits only after the challenge token exists, and ends with a boolean', () => {
     expect(RECEIPT_CAPTURE_SCRIPT).toContain("document.querySelector('#myTable')");
+    expect(RECEIPT_CAPTURE_SCRIPT).toContain('cf-turnstile-response');
+    expect(RECEIPT_CAPTURE_SCRIPT).toContain('button && challengeToken()');
     expect(RECEIPT_CAPTURE_SCRIPT.trim().endsWith('true;')).toBe(true);
+  });
+
+  it('asks the person to act only after Cloudflare has been waiting on them for a while', () => {
+    const challenge = {
+      type: 'page-state' as const,
+      challenge: true,
+      token: false,
+      submitted: false,
+    };
+    expect(portalPhase(null, 0)).toBe('loading');
+    expect(portalPhase(challenge, CHALLENGE_PATIENCE_MS - 1)).toBe('loading');
+    expect(portalPhase(challenge, CHALLENGE_PATIENCE_MS)).toBe('needs-person');
+    expect(portalPhase({ ...challenge, token: true }, CHALLENGE_PATIENCE_MS * 2)).toBe('reading');
+    expect(portalPhase({ ...challenge, submitted: true }, 0)).toBe('reading');
   });
 });
