@@ -1,7 +1,0 @@
-server:
-  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:framework}
-
-logging:
-  structured:
-    format:
-      console: ecs

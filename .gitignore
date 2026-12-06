@@ -7,17 +7,11 @@
 *.jks
 google-services.json
 GoogleService-Info.plist
-firebase-service-account*.json
 
-# --- Java / Maven ---
-target/
-*.class
-*.log
-hs_err_pid*
-replay_pid*
-
-# Embedded PostgreSQL data used by the local dev runner
-apps/api/.local/
+# --- Supabase CLI ---
+supabase/.branches
+supabase/.temp
+supabase/.env.keys
 
 # --- Node / Expo / React Native ---
 node_modules/
@@ -31,6 +25,7 @@ apps/mobile/ios/
 *.orig.*
 *.keystore
 *.mobileprovision
+*.log
 
 # --- IDEs and OS ---
 .idea/
@@ -42,4 +37,3 @@ Thumbs.db
 
 # --- Tooling output ---
 coverage/
-dependency-check-report.*
