@@ -12,12 +12,14 @@ deve ler isto antes de trabalhar. Atualize a seção "Estado atual" ao concluir 
   decisões consequentes ou quando faltar insumo. Nunca executar nada malicioso ou destrutivo sem autorização.
 - Commits pequenos e descritivos, em inglês, direto em `main`, com `git push origin main` ao fim de cada
   bloco de trabalho. Remote: `https://github.com/guirvilela/smartmarket.git`.
-- Código, pacotes, nomes de arquivo e commits em inglês. Textos exibidos ao usuário e `detail` dos erros da
-  API em pt-BR. Documentação em `docs/` em pt-BR.
-- Antes de usar uma API do Expo/Spring, confirmar a versão instalada (Boot 4 e Expo 58 mudaram muito;
-  verificar nos jars/node_modules ou nos docs versionados, nunca de memória).
-- Validar com testes antes de declarar algo pronto: `./mvnw verify` (API) e `npm run typecheck && npm run
-  lint && npm test` (mobile).
+- Código, pacotes, nomes de arquivo, SQL e commits em inglês. Textos exibidos ao usuário e mensagens de
+  erro (inclusive `raise exception` nas funções SQL) em pt-BR. Documentação em `docs/` em pt-BR.
+- Antes de usar uma API do Expo/Supabase, confirmar a versão instalada (Expo 58 e supabase-js 2.120 mudam
+  rápido; verificar em node_modules ou nos docs versionados, nunca de memória).
+- Validar antes de declarar algo pronto: `npm run typecheck && npm run lint && npm test` em `apps/mobile`;
+  migrações novas testadas em um PostgreSQL local antes de `supabase db push`.
+- No Git Bash desta máquina `node` é um alias para `winpty node.exe` e falha com saída redirecionada: use
+  `node.exe` em scripts.
 
 ## O produto
 
@@ -25,118 +27,118 @@ App mobile (Android primeiro) para registrar compras de supermercado lendo o QR 
 histórico de preços por produto e comparar listas de compras entre supermercados. Fase 1 / MVP do documento
 "Compras Inteligentes".
 
-Escopo do MVP: auth Firebase (e-mail/senha + Google; biometria como bloqueio do app); leitura de QR Code
-NFC-e; supermercados por CNPJ (BrasilAPI; nunca armazenar sócios/QSA); produtos com matching determinístico
-(GTIN → código da loja → alias → trigram pg_trgm com mesma embalagem; variantes ZERO/DIET/INTEGRAL etc.
-nunca se misturam; 1L ≠ 2L); histórico de preços (nunca sobrescrever; preço unitário derivado = total/qtd
-marcado DERIVED; normalização por KG/L/UN); histórico de compras; cadastro manual sem preço; listas e
-comparação por supermercado informando cobertura (itens faltantes nunca viram "mais barato").
+Escopo do MVP: auth (Supabase Auth: e-mail/senha agora, Google depois; biometria como bloqueio do app);
+leitura de QR Code NFC-e; supermercados por CNPJ (BrasilAPI; nunca armazenar sócios/QSA); produtos com
+matching determinístico (GTIN → código da loja → alias → nome exato → trigram pg_trgm com mesma variante e
+mesma embalagem → cria produto; variantes ZERO/DIET/INTEGRAL etc. nunca se misturam; 1L ≠ 2L); histórico
+de preços (append-only; preço unitário derivado = total/qtd marcado DERIVED; normalização por KG/L/UN);
+histórico de compras; listas e comparação por supermercado informando cobertura (itens faltantes nunca
+viram "mais barato"). Famílias (households): cada conta nasce com uma; vínculo por código de convite
+(8 caracteres, 7 dias, uso único). **Nunca vincular por CPF/nome** (ADR-0003 explica).
 
-Segurança (requisitos, não opcionais): deny-by-default; consultas parametrizadas; allowlist de hosts para
-qualquer chamada externa e para a WebView; rate limit; documentos fiscais criptografados AES-256-GCM e
-separados dos preços; LGPD (export/delete); nenhum dado pessoal em logs (token, e-mail, CPF, chave de
-acesso, corpo de requisição).
+Segurança (requisitos, não opcionais): RLS deny-by-default em todas as tabelas, `anon` sem privilégios;
+escrita em catálogo, lojas, preços e compras só via funções `security definer` com `search_path = ''`;
+allowlist de hosts na WebView (`UfPortalRegistry` em TS) e para chamadas externas (BrasilAPI); documentos
+fiscais em bucket privado separado dos preços, com CPF/nome/e-mail removidos pelo app antes do upload;
+LGPD (apagar compra; exclusão de conta pendente); nenhum dado pessoal em logs.
 
 ### Como a NFC-e é lida (PoC validada em MG)
 
 QR real: `https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml?p=31261221414958002061650050005379711951134300%7C3%7C1`
 (leiaute v3: `chave|3|tpAmb`, sem hash). O portal de MG exige Cloudflare Turnstile + botão "Visualizar"
-(POST JSF) antes de mostrar a nota, então **a API não consulta o portal**. Estratégia principal: WebView
-assistida no app (o usuário resolve o Turnstile, o app captura o HTML e envia à API). Alternativas: XML da
-nota e chave digitada (cadastro sem preço). **Nunca contornar CAPTCHA.** O app só navega em hosts do
-`UfPortalRegistry`.
+(POST JSF) antes de mostrar a nota. Fluxo do app: scanner (`expo-camera`) → `parseNfceQrCode` →
+WebView (`react-native-webview`) na URL oficial do portal, navegação restrita a `isAllowedNavigation`
+(hosts da UF + `challenges.cloudflare.com`), o usuário resolve o Turnstile e toca em "Visualizar" (**nunca
+contornar CAPTCHA**) → script injetado captura o HTML quando `#myTable` aparece → `parseMgReceiptHtml` →
+tela de revisão → upload do HTML redigido para `fiscal-documents/<família>/<chave>.html` → RPC
+`import_invoice` → detalhe da compra.
 
 HTML da nota de MG: itens em `<tbody id="myTable">` com `<h7>DESCRIÇÃO</h7>` e `(Código: N)`, `Qtde total
 de ítens: 1.8880`, `UN: KG`, `Valor total R$: R$ 33,95` (sem preço unitário, GTIN ou desconto); totais em
 `<strong>Valor total R$</strong>` → 196.02; chave formatada no accordion; emitente MAGLIONI RIBEIRO & CIA
-LTDA (PRINCESA), CNPJ 21414958002061, Varginha-MG; 12 itens somando R$ 196,02. O HTML completo será
-fornecido pelo Guilherme como fixture de teste (ainda pendente).
+LTDA (PRINCESA), CNPJ 21414958002061, Varginha-MG; 12 itens somando R$ 196,02. O parser foi escrito contra
+um **fixture sintético** com essa estrutura (`src/features/fiscal/__fixtures__/mg-synthetic-receipt.html`);
+quando o HTML real chegar, substituir o fixture e ajustar seletores.
 
 ## Stack e decisões (detalhes em docs/adr)
 
-- Monorepo: `apps/api`, `apps/mobile`, `docs/`, `infrastructure/`. Sem workspace npm na raiz.
-- API: Java 21, **Spring Boot 4.2.0** (não 3.x: a linha 3.5 saiu do suporte OSS em 06/2026), Maven via
-  wrapper, PostgreSQL 16, Flyway (`ddl-auto=validate`), JPA, Spring Security OAuth2 Resource Server validando
-  ID tokens do Firebase (issuer `https://securetoken.google.com/<project-id>`, audience = project id,
-  claims `sub`, `iat`, `auth_time`), springdoc (só perfil `dev`), WireMock, ArchUnit. Sem Lombok. Sem Docker
-  nos testes: PostgreSQL embarcado (`io.zonky.test:embedded-postgres`), também usado pelo runner local.
-- Mobile: **Expo SDK 58** (React Native 0.88, nova arquitetura), TypeScript estrito, Expo Router em
-  `src/app`, NativeWind v4 + react-native-reusables (componentes copiados em `src/components/ui`), Reanimated
-  4 (a versão do SDK; o plano citava 3), React Query, Jest (jest-expo), ESLint (eslint-config-expo), Prettier.
-  Build nativo via prebuild + dev client (`npm run android`), nunca editar `android/` à mão.
-- Infra: `infrastructure/docker-compose.yml` (Postgres + API), `infrastructure/api/Dockerfile` (multi-stage,
-  non-root, read-only), `infrastructure/Jenkinsfile` (estágios paralelos api/mobile). AWS/Redis/RabbitMQ só
-  com necessidade real.
-- Estrutura da API: monólito modular `br.com.smartcompras.api.<módulo>` (`shared`, `identity`, `fiscal`;
-  próximos: `stores`, `catalog`, `invoices`, `pricing`, `lists`). Controllers em `<módulo>.web`. ArchUnit
-  proíbe ciclos entre módulos e dependência de `shared` em módulos de negócio. Erros: lançar
-  `ApiException`/`InvalidInputException` (em `shared.error`) com `code` estável e `detail` pt-BR; viram
-  problem+json com `requestId`.
-- Design do app (aprovado com ajustes): visual limpo e moderno, sem referências a folheto de supermercado.
-  Manrope como única fonte (400/500/600/700, algarismos tabulares), verde `#1E8E3E` como único acento,
-  fundo `#F4F7F3`, texto `#14211A`, alerta `#C8402B` (preço subiu/erro), atenção `#C98A1B` só em badges;
-  tema escuro com mesmos tons. Preço grande em semibold é o único elemento ousado. Abas: Início · Compras ·
-  Listas · Conta, com botão "Escanear nota" central. Detalhes em `docs/mobile-design-proposal.md`.
+- Monorepo: `apps/mobile`, `supabase/`, `docs/`. **Sem backend próprio**: a API Java e `infrastructure/`
+  foram removidas no pivô para Supabase (ADR-0003); o estado anterior está na tag `java-api-archive`.
+- Backend: Supabase (PostgreSQL 17 gerenciado, Auth, Storage). Migrações em `supabase/migrations`
+  (6 arquivos: extensões e helpers no schema `private`; identidade e famílias; lojas e catálogo; compras e
+  preços; listas; bucket). Funções públicas: `import_invoice(jsonb)`, `product_stats`, `household_summary`,
+  `compare_shopping_list`, `create_household_invite`, `join_household`, `enrich_store`. View
+  `product_latest_store_prices`. Erros das funções: mensagem pt-BR + código estável em `hint`
+  (`INVOICE_ALREADY_IMPORTED`, `INVOICE_TOTAL_MISMATCH`, `HOUSEHOLD_FORBIDDEN`, `INVITE_*`...), convertidos
+  em `AppError` pelo app (`src/lib/supabase/errors.ts`).
+- Mobile: **Expo SDK 58** (React Native 0.88), TypeScript estrito, Expo Router em `src/app` (grupos
+  `(auth)` e `(tabs)`, `Stack.Protected` por sessão), NativeWind v4 + react-native-reusables (componentes em
+  `src/components/ui`), React Query, `@supabase/supabase-js` com AsyncStorage, `node-html-parser` para o HTML
+  da nota, Jest (jest-expo; fixtures `.html` via `jest.html-transform.js`), ESLint (eslint-config-expo),
+  Prettier. **Roda no Expo Go** (nenhum módulo nativo fora dos incluídos): `npm start`. Build nativo só
+  quando entrar Google Sign-In nativo. Tipos do banco gerados: `src/lib/supabase/database.types.ts`
+  (`supabase gen types`), aliases em `src/lib/supabase/types.ts`.
+- Estrutura do app: `src/features/<domínio>` (`fiscal`, `auth`, `households`, `purchases`, `products`,
+  `lists`, `setup`) com `api.ts` (hooks React Query) e lógica pura testada; telas só em `src/app`.
+- Design (aprovado com ajustes): visual limpo e moderno, sem referências a folheto de supermercado. Manrope
+  como única fonte (`font-sans`, `font-sans-medium`, `font-sans-semibold`, `font-sans-bold`; algarismos
+  tabulares), verde `#1E8E3E` como único acento, fundo `#F4F7F3`, texto `#14211A`, alerta `#C8402B`,
+  atenção `#C98A1B` só em badges; tema escuro. Preço grande em semibold (`<Price>`) é o único elemento
+  ousado. Abas: Início · Compras · Listas · Conta, com botão central "Escanear nota".
+  Detalhes em `docs/mobile-design-proposal.md`.
 
-## Estado atual (05/12/2026)
+## Estado atual (06/12/2026)
 
 Concluído e no GitHub:
 
-- **Task 1** (bootstrap + API com segurança e testes base): commits `322a8f3`, `aa8b866`.
-- **Task 2** (módulo fiscal): `AccessKey` (DV módulo 11), `NfceQrCodeParser` (leiautes 2.00 e 3.00, online
-  e contingência), `UfPortalRegistry` (27 UFs, allowlist de hosts, `ImportMethod` por UF: WebView assistida só
-  em MG), `POST /api/v1/fiscal/qr-codes/inspect`. Commit `daeee58`. Doc: `docs/nfce-qr-code.md`.
-- **Task 9 (parcial)**: app Expo criado com tooling, tokens, fontes, cliente da API tipado (bearer,
-  `X-Request-Id`, problem+json → `ApiError` com mensagens pt-BR), React Query, tela de conexão que chama
-  `/actuator/health` e `/api/v1/me`. Commits `45a212f`, `ee2eb47`. Falta: design system completo e telas.
-- **Task 10 (parcial)**: `docs/firebase-setup.md`; `app.config.ts` ativa plugins do Firebase só quando
-  `apps/mobile/google-services.json` existir; `src/features/auth/auth-session.tsx` é o seam (hoje "sem
-  sessão"). Falta tudo que depende do projeto Firebase.
-- Testes: API 132 verdes (`./mvnw verify`, ~1 min); mobile 15 verdes.
+- Pivô para Supabase: migrações completas e validadas localmente (PostgreSQL 16 embarcado + shim de
+  `auth`/`storage`; cenário com convite, importação idempotente, matching entre lojas, estatísticas,
+  comparação de lista, RLS, imutabilidade de preços, políticas do bucket). ADR-0003, `docs/supabase-setup.md`.
+- App: autenticação e-mail/senha (login, cadastro, confirmação de e-mail), abas, Início (gasto do mês,
+  últimas compras), Compras (lista e detalhe com itens → produto), Produto (último preço, min/médio/máx,
+  confiança, preço por loja), Listas (criar, itens do catálogo ou texto livre, marcar, comparar por
+  supermercado com cobertura), Conta (nome, família, membros, convite, entrar por código, sair), Scanner,
+  Importação assistida (WebView com allowlist + revisão + salvar). Módulo fiscal portado para TypeScript
+  com 124 testes; 137 testes no total, typecheck e lint verdes; `expo export` fecha o bundle.
+- Removidos: `apps/api`, `infrastructure/`, `docs/firebase-setup.md`.
 
-Não concluído nesta máquina: build do dev client Android. Falha por caminhos > 260 caracteres gerados pelo
-CMake para o codegen do Reanimated/Gesture Handler (`Filename longer than 260 characters`); requer
-"caminhos longos" habilitados no Windows (admin) ou build em Linux/macOS ou EAS Build (`eas.json` pronto).
-Não adianta `subst` nem mover o repositório (testado).
+**Nada foi testado contra um projeto Supabase real nem em dispositivo** nesta sessão: faltavam as
+credenciais. O fluxo ponta a ponta (login → scanner → portal MG → importação) precisa ser exercitado assim
+que o projeto existir.
 
 ## Pendências que dependem do Guilherme
 
-1. HTML completo da nota de MG (fixture para a Task 3).
-2. Projeto Firebase: `google-services.json` em `apps/mobile/` e Web client ID do Google (Task 10).
-3. Máquina com build Android funcional (ver acima) para validar o app no dispositivo.
+1. Criar o projeto Supabase e aplicar as migrações (`docs/supabase-setup.md`), ou passar `project ref` +
+   senha do banco para o assistente fazer `supabase link`/`db push`. Preencher `apps/mobile/.env`.
+2. HTML real da nota de MG (salvar a página da nota após o Turnstile/Visualizar) para substituir o fixture
+   sintético e validar `parseMgReceiptHtml`. A nota da compra de hoje serve.
+3. Decidir sobre Google Sign-In (precisa de credenciais OAuth no Google Cloud).
 
 ## Plano restante
 
-3. Fiscal: parser HTML de MG (jsoup) + parser XML (XXE desligado) + redação de PII + validador de
-   consistência (soma dos itens = total), ADR-0003.
-4. Stores: supermercado por CNPJ via BrasilAPI (allowlist de host, timeout, cache; nunca persistir QSA).
-5. Catalog + matching determinístico (GTIN → código da loja → alias → trigram com mesma embalagem; variantes
-   e volumes nunca se misturam).
-6. Invoices + pricing ponta a ponta (importação idempotente por chave, documento criptografado AES-256-GCM
-   separado dos preços, histórico append-only, preço unitário DERIVED, normalização KG/L/UN).
-7. Identity completa, autorização por dono, rate limit (Bucket4j), auditoria, LGPD export/delete,
-   OWASP dependency-check no build.
-8. Consultas: estatísticas (janela 90 dias, confiança LOW/MEDIUM/HIGH), listas, comparação por supermercado
-   com cobertura, `openapi.json` versionado.
-9. App: design system completo conforme a direção aprovada + spike da WebView com Turnstile (allowlist).
-10. Auth no app (Firebase e-mail/senha + Google, biometria como bloqueio) quando os arquivos chegarem.
-11. Scanner (expo-camera) + fluxo de importação (QR → inspect → WebView → HTML → API).
-12. Home, histórico de compras, detalhe do produto.
-13. Listas e comparação.
-14. Endurecimento, CI/CD, aceite.
+- Validar ponta a ponta no Expo Go com o projeto real; ajustar o parser com o HTML real; tratar casos do
+  portal (sessão expirada, nota não encontrada, nota cancelada).
+- Enriquecimento de lojas via BrasilAPI no app (`enrich_store`), com allowlist e timeout.
+- Importação por XML (parser TS com os mesmos cuidados do Java removido: sem DTD/entidades; verificar
+  `cStat` de autorização) e cadastro manual sem preço.
+- Início: variações de preço ("subiram/baixaram") a partir de `price_records`.
+- Auth: Google via `signInWithOAuth` + deep link; bloqueio por biometria (`expo-local-authentication`).
+- Endurecimento: exclusão de conta (LGPD) com função `security definer`, revisão de RLS com `supabase
+  test db` quando houver Docker, armazenamento de sessão com SecureStore (LargeSecureStore), CI (GitHub
+  Actions: typecheck/lint/test + `supabase db push` em `main`).
+- Ícone e splash definitivos; EAS Build quando precisar de módulos nativos.
 
 ## Como rodar
 
 ```bash
-# API (JDK 21 no JAVA_HOME; Maven vem pelo wrapper; PostgreSQL embarcado, sem Docker)
-cd apps/api && ./mvnw verify
-FIREBASE_PROJECT_ID=<id> ./mvnw spring-boot:test-run   # http://localhost:8080, Swagger no perfil dev
+# Banco (uma vez por projeto Supabase; sem Docker)
+npx supabase@3 login && npx supabase@3 link --project-ref <ref> && npx supabase@3 db push
 
-# Mobile (Node 24; Android SDK + emulador ou celular)
-cd apps/mobile && npm ci && cp .env.example .env
+# App (Node 24; Expo Go no celular ou emulador Android)
+cd apps/mobile && npm ci && cp .env.example .env     # preencher EXPO_PUBLIC_SUPABASE_URL/ANON_KEY
 npm run typecheck && npm run lint && npm test
-npm run android                                       # prebuild + dev client
+npm start                                            # "a" abre no emulador; QR abre no Expo Go
 ```
 
-Documentos: `README.md`, `docs/local-development.md`, `docs/firebase-setup.md`, `docs/nfce-qr-code.md`,
-`docs/mobile-design-proposal.md`, `docs/adr/`, `infrastructure/README.md`.
+Documentos: `README.md`, `docs/supabase-setup.md`, `docs/local-development.md`, `docs/nfce-qr-code.md`,
+`docs/mobile-design-proposal.md`, `docs/adr/`.

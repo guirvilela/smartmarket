@@ -12,4 +12,8 @@ module.exports = defineConfig([
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
   },
+  {
+    files: ['jest.setup.js', 'jest.html-transform.js'],
+    languageOptions: { globals: { jest: 'readonly', module: 'writable', require: 'readonly' } },
+  },
 ]);

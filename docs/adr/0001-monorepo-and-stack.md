@@ -1,6 +1,6 @@
 # ADR-0001: Monorepo e stack tecnológica
 
-- Status: aceito
+- Status: substituído por ADR-0003 (backend no Supabase); a seção sobre o app continua válida
 - Data: 2026-12-04
 
 ## Contexto

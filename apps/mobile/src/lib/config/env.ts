@@ -1,33 +1,29 @@
 /**
  * Build-time configuration. Expo inlines `process.env.EXPO_PUBLIC_*` when bundling, so these values
- * are public by definition: never place secrets here.
+ * are public by definition. The Supabase anon key is meant to be public: every table is protected by
+ * Row Level Security (see supabase/migrations).
  */
 export interface Env {
-  apiUrl: string;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
 }
 
-const ANDROID_EMULATOR_HOST_URL = 'http://10.0.2.2:8080';
-
-export function resolveEnv(
-  source: Record<string, string | undefined> = process.env,
-  isDevelopment: boolean = __DEV__
-): Env {
-  const configured = source.EXPO_PUBLIC_API_URL?.trim();
-  const apiUrl = configured && configured.length > 0 ? configured : undefined;
-
-  if (!apiUrl) {
-    if (isDevelopment) {
-      return { apiUrl: ANDROID_EMULATOR_HOST_URL };
-    }
-    throw new Error('EXPO_PUBLIC_API_URL is required for production builds');
+export function resolveEnv(source: Record<string, string | undefined> = process.env): Env | null {
+  const supabaseUrl = source.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, '');
+  const supabaseAnonKey = source.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return null;
   }
-  if (!/^https?:\/\//i.test(apiUrl)) {
-    throw new Error(`EXPO_PUBLIC_API_URL must start with http:// or https:// (got "${apiUrl}")`);
+  if (
+    !/^https:\/\/[a-z0-9-]+\.supabase\.(co|in|red)$/i.test(supabaseUrl) &&
+    !/^https?:\/\/[^/]+$/i.test(supabaseUrl)
+  ) {
+    throw new Error(
+      `EXPO_PUBLIC_SUPABASE_URL must be a plain origin such as https://xyz.supabase.co (got "${supabaseUrl}")`
+    );
   }
-  if (!isDevelopment && !apiUrl.toLowerCase().startsWith('https://')) {
-    throw new Error('EXPO_PUBLIC_API_URL must use https:// in production builds');
-  }
-  return { apiUrl: apiUrl.replace(/\/+$/, '') };
+  return { supabaseUrl, supabaseAnonKey };
 }
 
-export const env: Env = resolveEnv();
+/** `null` when the app was started without Supabase credentials; the UI explains how to set them. */
+export const env: Env | null = resolveEnv();

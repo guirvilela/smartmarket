@@ -1,6 +1,6 @@
 # ADR-0002: Baseline de segurança da API
 
-- Status: aceito
+- Status: substituído por ADR-0003 (a API Java foi removida; os requisitos de segurança foram reimplementados em RLS e funções SQL)
 - Data: 2026-12-04
 
 ## Contexto

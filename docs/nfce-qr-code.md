@@ -1,6 +1,6 @@
 # QR Code da NFC-e: leitura e estratégia por UF
 
-Implementado em `apps/api` (módulo `fiscal`), Task 2. Fonte: Manual de Especificações Técnicas do DANFE
+Implementado em `apps/mobile/src/features/fiscal` (TypeScript; a versão Java original está na tag `java-api-archive`). Fonte: Manual de Especificações Técnicas do DANFE
 NFC-e e QR Code, versão 6.0 (março/2025), leiautes 2.00 e 3.00; lista "URL por UF utilizada QR Code" do
 Portal Nacional da NFC-e (nfce.encat.org), lida em 05/12/2026.
 
@@ -47,7 +47,10 @@ homologação) e hosts alternativos já vistos em QR Codes. Regras:
 AM e MA não constavam na página do ENCAT na data da leitura; suas URLs vêm da documentação das respectivas
 SEFAZ e devem ser confirmadas no primeiro QR Code real dessas UFs.
 
-## Endpoint
+## No app
 
-`POST /api/v1/fiscal/qr-codes/inspect` com `{ "content": "<texto do QR Code>" }` (autenticado). Não consulta
-a SEFAZ nem persiste nada; serve para o app validar o QR no momento da leitura e decidir o fluxo.
+`parseNfceQrCode(texto)` roda no scanner: valida e decide o fluxo. Para UFs com parser de HTML (MG), o app
+abre `consultationUrl(portal, ambiente, payload)` em uma WebView restrita por `isAllowedNavigation`
+(hosts do portal + `challenges.cloudflare.com`), o usuário conclui a verificação e toca em "Visualizar",
+e o HTML capturado passa por `parseMgReceiptHtml` antes de ir para a função `import_invoice` do banco,
+que valida de novo a chave (DV módulo 11 em SQL), o CNPJ contra a chave e a soma dos itens.

@@ -1,32 +1,38 @@
 import { resolveEnv } from '@/lib/config/env';
 
 describe('resolveEnv', () => {
-  it('defaults to the Android emulator host in development', () => {
-    expect(resolveEnv({}, true)).toEqual({ apiUrl: 'http://10.0.2.2:8080' });
-    expect(resolveEnv({ EXPO_PUBLIC_API_URL: '  ' }, true)).toEqual({
-      apiUrl: 'http://10.0.2.2:8080',
+  it('returns null when credentials are missing', () => {
+    expect(resolveEnv({})).toBeNull();
+    expect(resolveEnv({ EXPO_PUBLIC_SUPABASE_URL: 'https://abc.supabase.co' })).toBeNull();
+  });
+
+  it('accepts a Supabase project URL and strips trailing slashes', () => {
+    expect(
+      resolveEnv({
+        EXPO_PUBLIC_SUPABASE_URL: 'https://abc.supabase.co/',
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: 'key',
+      })
+    ).toEqual({
+      supabaseUrl: 'https://abc.supabase.co',
+      supabaseAnonKey: 'key',
     });
   });
 
-  it('uses the configured URL without a trailing slash', () => {
-    expect(resolveEnv({ EXPO_PUBLIC_API_URL: 'http://192.168.0.10:8080/' }, true)).toEqual({
-      apiUrl: 'http://192.168.0.10:8080',
-    });
+  it('accepts a self-hosted or local origin', () => {
+    expect(
+      resolveEnv({
+        EXPO_PUBLIC_SUPABASE_URL: 'http://10.0.2.2:54321',
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: 'key',
+      })?.supabaseUrl
+    ).toBe('http://10.0.2.2:54321');
   });
 
-  it('requires an explicit https URL in production builds', () => {
-    expect(() => resolveEnv({}, false)).toThrow('EXPO_PUBLIC_API_URL is required');
-    expect(() => resolveEnv({ EXPO_PUBLIC_API_URL: 'http://api.example.com' }, false)).toThrow(
-      'https://'
-    );
-    expect(resolveEnv({ EXPO_PUBLIC_API_URL: 'https://api.example.com' }, false)).toEqual({
-      apiUrl: 'https://api.example.com',
-    });
-  });
-
-  it('rejects values that are not URLs', () => {
-    expect(() => resolveEnv({ EXPO_PUBLIC_API_URL: 'api.example.com' }, true)).toThrow(
-      'must start with'
-    );
+  it('rejects URLs with paths', () => {
+    expect(() =>
+      resolveEnv({
+        EXPO_PUBLIC_SUPABASE_URL: 'https://abc.supabase.co/rest/v1',
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: 'key',
+      })
+    ).toThrow('plain origin');
   });
 });

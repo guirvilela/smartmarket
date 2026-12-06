@@ -1,0 +1,148 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { useAuthSession } from '@/features/auth/auth-session';
+import { requireSupabase } from '@/lib/supabase/client';
+import type {
+  CompareShoppingListRow,
+  ShoppingListItemRow,
+  ShoppingListRow,
+} from '@/lib/supabase/types';
+import { fromPostgrestError } from '@/lib/supabase/errors';
+
+export const listKeys = {
+  all: ['lists'] as const,
+  byHousehold: (householdId: string) => ['lists', 'household', householdId] as const,
+  detail: (listId: string) => ['lists', 'detail', listId] as const,
+  compare: (listId: string) => ['lists', 'compare', listId] as const,
+};
+
+export type ShoppingListWithCount = ShoppingListRow & { shopping_list_items: { count: number }[] };
+
+export function useShoppingLists(householdId: string | null) {
+  return useQuery({
+    queryKey: listKeys.byHousehold(householdId ?? ''),
+    enabled: householdId !== null,
+    queryFn: async (): Promise<ShoppingListWithCount[]> => {
+      const { data, error } = await requireSupabase()
+        .from('shopping_lists')
+        .select('*, shopping_list_items(count)')
+        .eq('household_id', householdId!)
+        .is('archived_at', null)
+        .order('created_at', { ascending: false })
+        .overrideTypes<ShoppingListWithCount[], { merge: false }>();
+      if (error) throw fromPostgrestError(error);
+      return data;
+    },
+  });
+}
+
+export type ShoppingListDetail = ShoppingListRow & { shopping_list_items: ShoppingListItemRow[] };
+
+export function useShoppingList(listId: string | null) {
+  return useQuery({
+    queryKey: listKeys.detail(listId ?? ''),
+    enabled: listId !== null,
+    queryFn: async (): Promise<ShoppingListDetail> => {
+      const { data, error } = await requireSupabase()
+        .from('shopping_lists')
+        .select('*, shopping_list_items(*)')
+        .eq('id', listId!)
+        .order('position', { referencedTable: 'shopping_list_items', ascending: true })
+        .order('created_at', { referencedTable: 'shopping_list_items', ascending: true })
+        .single()
+        .overrideTypes<ShoppingListDetail, { merge: false }>();
+      if (error) throw fromPostgrestError(error);
+      return data;
+    },
+  });
+}
+
+export function useCreateShoppingList(householdId: string | null) {
+  const queryClient = useQueryClient();
+  const { user } = useAuthSession();
+  return useMutation({
+    mutationFn: async (name: string): Promise<ShoppingListRow> => {
+      if (!householdId || !user) throw new Error('Nenhuma família selecionada.');
+      const { data, error } = await requireSupabase()
+        .from('shopping_lists')
+        .insert({ household_id: householdId, name: name.trim(), created_by: user.id })
+        .select('*')
+        .single();
+      if (error) throw fromPostgrestError(error);
+      return data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: listKeys.all }),
+  });
+}
+
+export function useAddListItem(listId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      description: string;
+      productId: string | null;
+      quantity: number;
+      unit?: string | null;
+    }) => {
+      const { error } = await requireSupabase()
+        .from('shopping_list_items')
+        .insert({
+          list_id: listId,
+          description: input.description.trim(),
+          product_id: input.productId,
+          quantity: input.quantity,
+          unit: input.unit ?? null,
+        });
+      if (error) throw fromPostgrestError(error);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: listKeys.detail(listId) });
+      queryClient.invalidateQueries({ queryKey: listKeys.compare(listId) });
+      queryClient.invalidateQueries({ queryKey: listKeys.all });
+    },
+  });
+}
+
+export function useToggleListItem(listId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, checked }: { id: string; checked: boolean }) => {
+      const { error } = await requireSupabase()
+        .from('shopping_list_items')
+        .update({ checked })
+        .eq('id', id);
+      if (error) throw fromPostgrestError(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: listKeys.detail(listId) }),
+  });
+}
+
+export function useRemoveListItem(listId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await requireSupabase().from('shopping_list_items').delete().eq('id', id);
+      if (error) throw fromPostgrestError(error);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: listKeys.detail(listId) });
+      queryClient.invalidateQueries({ queryKey: listKeys.compare(listId) });
+      queryClient.invalidateQueries({ queryKey: listKeys.all });
+    },
+  });
+}
+
+export function useCompareShoppingList(listId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: listKeys.compare(listId ?? ''),
+    enabled: listId !== null && enabled,
+    queryFn: async (): Promise<CompareShoppingListRow[]> => {
+      const { data, error } = await requireSupabase().rpc('compare_shopping_list', {
+        p_list_id: listId!,
+        p_days: 90,
+      });
+      if (error) throw fromPostgrestError(error);
+      return data as CompareShoppingListRow[];
+    },
+  });
+}

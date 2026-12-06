@@ -1,34 +1,94 @@
+import type { Session, User } from '@supabase/supabase-js';
 import * as React from 'react';
 
-import type { AccessTokenProvider } from '@/lib/api/client';
+import { supabase } from '@/lib/supabase/client';
+import { fromAuthError } from '@/lib/supabase/errors';
 
-/**
- * Authentication seam consumed by the API client. Firebase Authentication (e-mail/password and
- * Google) plugs in here in Task 10; until then the app has no session and every call to /api/** is
- * anonymous, which the API answers with 401.
- */
+export type AuthStatus = 'unconfigured' | 'loading' | 'signed-out' | 'signed-in';
+
 export interface AuthSession {
-  status: 'loading' | 'signed-out' | 'signed-in';
-  getAccessToken: AccessTokenProvider;
+  status: AuthStatus;
+  session: Session | null;
+  user: User | null;
+  signInWithPassword(email: string, password: string): Promise<void>;
+  /** Creates the account; when e-mail confirmation is enabled in Supabase, no session is returned yet. */
+  signUp(
+    email: string,
+    password: string,
+    displayName: string
+  ): Promise<{ needsEmailConfirmation: boolean }>;
+  signOut(): Promise<void>;
 }
 
-const SIGNED_OUT: AuthSession = {
-  status: 'signed-out',
-  getAccessToken: async () => null,
-};
+const AuthSessionContext = React.createContext<AuthSession | null>(null);
 
-const AuthSessionContext = React.createContext<AuthSession>(SIGNED_OUT);
+export function AuthSessionProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = React.useState<Session | null>(null);
+  const [status, setStatus] = React.useState<AuthStatus>(supabase ? 'loading' : 'unconfigured');
 
-export function AuthSessionProvider({
-  session = SIGNED_OUT,
-  children,
-}: {
-  session?: AuthSession;
-  children: React.ReactNode;
-}) {
-  return <AuthSessionContext.Provider value={session}>{children}</AuthSessionContext.Provider>;
+  React.useEffect(() => {
+    if (!supabase) return;
+    const client = supabase;
+    let cancelled = false;
+
+    client.auth
+      .getSession()
+      .then(({ data }) => {
+        if (cancelled) return;
+        setSession(data.session);
+        setStatus(data.session ? 'signed-in' : 'signed-out');
+      })
+      .catch(() => {
+        if (!cancelled) setStatus('signed-out');
+      });
+
+    const { data: subscription } = client.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setStatus(nextSession ? 'signed-in' : 'signed-out');
+    });
+
+    return () => {
+      cancelled = true;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  const value = React.useMemo<AuthSession>(
+    () => ({
+      status,
+      session,
+      user: session?.user ?? null,
+      async signInWithPassword(email, password) {
+        if (!supabase) throw new Error('Supabase não configurado.');
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw fromAuthError(error);
+      },
+      async signUp(email, password, displayName) {
+        if (!supabase) throw new Error('Supabase não configurado.');
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { display_name: displayName.trim() } },
+        });
+        if (error) throw fromAuthError(error);
+        return { needsEmailConfirmation: data.session === null };
+      },
+      async signOut() {
+        if (!supabase) return;
+        const { error } = await supabase.auth.signOut();
+        if (error) throw fromAuthError(error);
+      },
+    }),
+    [status, session]
+  );
+
+  return <AuthSessionContext.Provider value={value}>{children}</AuthSessionContext.Provider>;
 }
 
 export function useAuthSession(): AuthSession {
-  return React.useContext(AuthSessionContext);
+  const context = React.useContext(AuthSessionContext);
+  if (!context) {
+    throw new Error('useAuthSession must be used inside <AuthSessionProvider>');
+  }
+  return context;
 }

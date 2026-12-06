@@ -7,38 +7,34 @@ preços por produto e comparar listas de compras entre supermercados. Fase 1 (MV
 ## Estrutura
 
 ```
-apps/api/          API REST (Java 21, Spring Boot 4, PostgreSQL 16, Flyway)
-apps/mobile/       App Expo SDK 58 / React Native (Expo Router, NativeWind, react-native-reusables)
-docs/              Documentação, ADRs e proposta visual
-infrastructure/    docker-compose, Dockerfile da API, Jenkinsfile
+apps/mobile/       App Expo SDK 58 / React Native (Expo Router, NativeWind, Supabase)
+supabase/          Migrações SQL (tabelas, RLS, funções, bucket) e configuração do CLI
+docs/              Documentação, ADRs e direção visual
 ```
+
+A API Java e a infraestrutura Docker/Jenkins das primeiras tasks foram substituídas pelo Supabase
+(ADR-0003). O estado anterior está na tag `java-api-archive`.
 
 ## Começando
 
-Pré-requisitos: JDK 21, Node 24 (LTS), Git. Docker é opcional: testes e desenvolvimento local usam um
-PostgreSQL embarcado (processo local, sem virtualização). Detalhes em
-[docs/local-development.md](docs/local-development.md).
+Pré-requisitos: Node 24 (LTS), Git, um projeto Supabase e o Expo Go no celular (ou um emulador Android).
+Detalhes em [docs/supabase-setup.md](docs/supabase-setup.md) e [docs/local-development.md](docs/local-development.md).
 
 ```bash
-cd apps/api
-./mvnw verify                                   # compila, testa e gera relatório JaCoCo
-FIREBASE_PROJECT_ID=<id> ./mvnw spring-boot:test-run   # sobe a API em http://localhost:8080 (perfil dev)
-```
+npx supabase@3 login && npx supabase@3 link --project-ref <ref> && npx supabase@3 db push
 
-Com o perfil `dev` ativo, a documentação OpenAPI fica em `http://localhost:8080/swagger-ui.html`.
-
-```bash
 cd apps/mobile
-npm ci && cp .env.example .env
-npm run android                                 # dev client no emulador/celular Android
+npm ci && cp .env.example .env            # URL e anon key do projeto
+npm run typecheck && npm run lint && npm test
+npm start                                 # abre no Expo Go
 ```
 
 ## Documentação
 
+- [Configuração do Supabase](docs/supabase-setup.md)
 - [Desenvolvimento local](docs/local-development.md)
-- [Infraestrutura (Docker, Jenkins)](infrastructure/README.md)
-- [Firebase Authentication](docs/firebase-setup.md)
 - [QR Code da NFC-e](docs/nfce-qr-code.md)
 - [Direção visual do app](docs/mobile-design-proposal.md)
-- [ADR-0001: monorepo e stack](docs/adr/0001-monorepo-and-stack.md)
-- [ADR-0002: baseline de segurança da API](docs/adr/0002-api-security-baseline.md)
+- ADRs: [0001 monorepo e stack](docs/adr/0001-monorepo-and-stack.md) ·
+  [0002 segurança da API (substituído)](docs/adr/0002-api-security-baseline.md) ·
+  [0003 backend no Supabase](docs/adr/0003-supabase-backend.md)
