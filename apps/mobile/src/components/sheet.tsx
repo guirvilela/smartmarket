@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/text';
@@ -52,7 +52,9 @@ function SheetBody({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <View className="flex-1 justify-end">
+    // "padding" lifts the sheet by the keyboard height on both platforms; the Modal window itself does not
+    // resize once the status bar is translucent on Android.
+    <KeyboardAvoidingView behavior="padding" className="flex-1 justify-end">
       <Pressable
         className="absolute inset-0 bg-foreground/40"
         onPress={onClose}
@@ -78,6 +80,6 @@ function SheetBody({
           {children}
         </ScrollView>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

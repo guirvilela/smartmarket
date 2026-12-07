@@ -104,8 +104,10 @@ as células desse painel e qualquer número de 11 dígitos com DV de CPF; detalh
   ousado. Abas: Início · Histórico · Listas · Conta, com botão central "Escanear nota". **Início = comparação da
   lista ativa entre supermercados** (economia potencial; só mercados com a lista completa disputam o "mais
   barato"; parciais à parte com "Tem X dos N produtos da lista"); tocar no mercado abre `/stores/[id]`.
-  **Tela do supermercado (redesenho de 07/12)**: sem header nativo; botão voltar redondo flutuante
-  (`FloatingBackButton`), cabeçalho com apelido grande, razão social + CNPJ, endereço e "N produtos com
+  **Telas de detalhe (supermercado, produto, compra, lista) seguem um só padrão** (`components/detail-screen.tsx`:
+  `DetailScreen` + `HeroHeader`): sem header nativo, botão voltar redondo flutuante (`FloatingBackButton`),
+  cabeçalho com "eyebrow" pequeno (Supermercado/Produto/Compra/Lista de compras) e título grande; nada de
+  `Stack.Screen headerShown` nas telas internas. Na tela do supermercado o cabeçalho tem apelido grande, razão social + CNPJ, endereço e "N produtos com
   preço · atualizado d mmm aaaa"; admins veem "Editar apelido" (sheet → `rename_store`). Lista de produtos
   = só preços (preço em destaque à direita, "atualizado …" embaixo do nome, "por kg" quando pesado); tocar
   no produto abre um bottom sheet (`components/sheet.tsx`, Modal com SafeAreaProvider próprio) com
@@ -201,6 +203,9 @@ existente: `rm` antes de `cp`).
   `shim.sql` (emula `auth.uid()`, roles `anon`/`authenticated`, `storage.*`), dados em `~/sc-pgdata`, porta
   54331; `node.exe run.mjs all` aplica as migrações e roda os cenários. Tipos: `npx supabase@3 gen types
   typescript --db-url postgresql://postgres@127.0.0.1:54331/postgres --schema public`.
+- O Metro (`expo start`) morre de vez em quando com `Error: kill ENOSYS` (bug do CLI no Windows); reiniciar com
+  o comando abaixo e reabrir o app. Cuidado ao testar por `adb input tap` no carrinho: os toques removeram
+  itens reais da lista do Guilherme (restaurados via SQL).
 - Emulador: `adb reverse tcp:8081 tcp:8081`, Metro com `npx expo start --port 8081` (não usar `CI=1`, desliga
   o reload) e abrir `exp://127.0.0.1:8081` no Expo Go; deep link da importação:
   `exp://127.0.0.1:8081/--/import?qr=<url do QR codificada>`. Screenshots: `adb exec-out screencap -p`.

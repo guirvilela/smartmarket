@@ -17,10 +17,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState, ErrorNote, Loading } from '@/components/feedback';
 import { Field } from '@/components/field';
-import { FLOATING_BACK_CLEARANCE, FloatingBackButton } from '@/components/floating-back-button';
+import { DetailScreen, HeroHeader } from '@/components/detail-screen';
 import { ListGroup } from '@/components/list-group';
 import { Price } from '@/components/price';
-import { Screen } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -66,7 +65,8 @@ export default function StoreScreen() {
   const quantityInList = React.useMemo(() => {
     const map = new Map<string, number>();
     for (const item of items) {
-      if (item.product_id) map.set(item.product_id, (map.get(item.product_id) ?? 0) + item.quantity);
+      if (item.product_id)
+        map.set(item.product_id, (map.get(item.product_id) ?? 0) + item.quantity);
     }
     return map;
   }, [items]);
@@ -92,130 +92,122 @@ export default function StoreScreen() {
   const isAdmin = profile.data?.role === 'admin';
 
   return (
-    <View className="flex-1 bg-background">
-      <Screen>
-        <View className="gap-1.5" style={{ paddingTop: FLOATING_BACK_CLEARANCE }}>
-          {store.isPending ? <Loading /> : null}
-          {store.error ? <ErrorNote error={store.error} onRetry={() => store.refetch()} /> : null}
-          {store.data ? (
-            <>
-              <Text
-                className="font-sans-bold text-3xl tracking-tight text-foreground"
-                accessibilityRole="header">
-                {storeDisplayName(store.data)}
-              </Text>
-              {storeLegalLine(store.data) ? (
-                <Text className="text-sm text-muted-foreground">{storeLegalLine(store.data)}</Text>
-              ) : null}
-              {formatStoreAddress(store.data) ? (
-                <View className="flex-row items-start gap-1.5 pt-1">
-                  <Icon as={MapPinIcon} size={15} className="mt-0.5 text-muted-foreground" />
-                  <Text className="flex-1 text-sm text-muted-foreground">
-                    {formatStoreAddress(store.data)}
-                  </Text>
-                </View>
-              ) : null}
-              {prices.data ? (
-                <Text className="pt-1 text-xs text-muted-foreground">
-                  {prices.data.length}{' '}
-                  {prices.data.length === 1 ? 'produto com preço' : 'produtos com preço'}
-                  {latestObservation ? ` · atualizado ${formatDate(latestObservation)}` : ''}
-                </Text>
-              ) : null}
-              {isAdmin ? (
-                <Pressable
-                  onPress={() => setRenaming(true)}
-                  accessibilityRole="button"
-                  className="flex-row items-center gap-1.5 self-start pt-2">
-                  <Icon as={PencilLineIcon} size={15} className="text-primary" />
-                  <Text className="font-sans-medium text-sm text-primary">
-                    {store.data.display_name ? 'Editar apelido' : 'Dar um apelido'}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </>
-          ) : null}
-        </View>
-
-        <View className="gap-3">
-          <Field
-            label="Buscar produto"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Arroz, café, leite…"
-          />
-          {prices.isPending ? <Loading label="Carregando preços…" /> : null}
-          {prices.error ? <ErrorNote error={prices.error} onRetry={() => prices.refetch()} /> : null}
-          {prices.data && prices.data.length === 0 ? (
-            <EmptyState
-              title="Nenhum preço registrado aqui."
-              description="Escaneie uma nota deste mercado para começar."
+    <DetailScreen
+      overlay={
+        <>
+          <CartButton count={items.length} open={cartOpen} onPress={() => setCartOpen((v) => !v)} />
+          {cartOpen ? (
+            <CartPanel
+              listId={cartListId}
+              listName={cartList.data?.name ?? null}
+              lists={lists.data ?? []}
+              onPickList={setChosenListId}
+              items={items}
+              prices={prices.data ?? []}
+              onClose={() => setCartOpen(false)}
             />
           ) : null}
-          {visible.length > 0 ? (
-            <ListGroup title="Preços">
-              {visible.map((row) => (
-                <ProductPriceRow
-                  key={row.product_id}
-                  row={row}
-                  quantityInList={quantityInList.get(row.product_id) ?? 0}
-                  onPress={() => setSelected(row)}
-                />
-              ))}
-            </ListGroup>
+          {/* Sheets mount only while open so their local state starts fresh every time. */}
+          {selected ? (
+            <ProductSheet
+              product={selected}
+              lists={lists.data ?? []}
+              householdId={household?.id ?? null}
+              onClose={() => setSelected(null)}
+              onAdded={(listId) => {
+                setChosenListId(listId);
+                setSelected(null);
+              }}
+            />
           ) : null}
-          {matching.length > visible.length ? (
-            <Button variant="outline" onPress={() => setShowAll(true)}>
-              <Text>Mostrar todos os {matching.length} produtos</Text>
-            </Button>
+          {renaming && store.data ? (
+            <RenameSheet
+              storeId={store.data.id}
+              currentName={store.data.display_name}
+              onClose={() => setRenaming(false)}
+            />
           ) : null}
-          {prices.data && prices.data.length > 0 && matching.length === 0 ? (
-            <Text className="text-sm text-muted-foreground">
-              Nenhum produto deste mercado combina com a busca.
-            </Text>
-          ) : null}
-        </View>
-        {/* Room so the last row is not hidden behind the cart button. */}
-        <View style={{ height: CART_BUTTON_SIZE + 16 }} />
-      </Screen>
+        </>
+      }>
+      <HeroHeader eyebrow="Supermercado" title={storeDisplayName(store.data)}>
+        {store.isPending ? <Loading /> : null}
+        {store.error ? <ErrorNote error={store.error} onRetry={() => store.refetch()} /> : null}
+        {store.data ? (
+          <>
+            {storeLegalLine(store.data) ? (
+              <Text className="text-sm text-muted-foreground">{storeLegalLine(store.data)}</Text>
+            ) : null}
+            {formatStoreAddress(store.data) ? (
+              <View className="flex-row items-start gap-1.5 pt-1">
+                <Icon as={MapPinIcon} size={15} className="mt-0.5 text-muted-foreground" />
+                <Text className="flex-1 text-sm text-muted-foreground">
+                  {formatStoreAddress(store.data)}
+                </Text>
+              </View>
+            ) : null}
+            {prices.data ? (
+              <Text className="pt-1 text-xs text-muted-foreground">
+                {prices.data.length}{' '}
+                {prices.data.length === 1 ? 'produto com preço' : 'produtos com preço'}
+                {latestObservation ? ` · atualizado ${formatDate(latestObservation)}` : ''}
+              </Text>
+            ) : null}
+            {isAdmin ? (
+              <Pressable
+                onPress={() => setRenaming(true)}
+                accessibilityRole="button"
+                className="flex-row items-center gap-1.5 self-start pt-2">
+                <Icon as={PencilLineIcon} size={15} className="text-primary" />
+                <Text className="font-sans-medium text-sm text-primary">
+                  {store.data.display_name ? 'Editar apelido' : 'Dar um apelido'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </>
+        ) : null}
+      </HeroHeader>
 
-      <FloatingBackButton />
-
-      <CartButton count={items.length} open={cartOpen} onPress={() => setCartOpen((v) => !v)} />
-      {cartOpen ? (
-        <CartPanel
-          listId={cartListId}
-          listName={cartList.data?.name ?? null}
-          lists={lists.data ?? []}
-          onPickList={setChosenListId}
-          items={items}
-          prices={prices.data ?? []}
-          onClose={() => setCartOpen(false)}
+      <View className="gap-3">
+        <Field
+          label="Buscar produto"
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Arroz, café, leite…"
         />
-      ) : null}
-
-      {/* Sheets mount only while open so their local state starts fresh every time. */}
-      {selected ? (
-        <ProductSheet
-          product={selected}
-          lists={lists.data ?? []}
-          householdId={household?.id ?? null}
-          onClose={() => setSelected(null)}
-          onAdded={(listId) => {
-            setChosenListId(listId);
-            setSelected(null);
-          }}
-        />
-      ) : null}
-
-      {renaming && store.data ? (
-        <RenameSheet
-          storeId={store.data.id}
-          currentName={store.data.display_name}
-          onClose={() => setRenaming(false)}
-        />
-      ) : null}
-    </View>
+        {prices.isPending ? <Loading label="Carregando preços…" /> : null}
+        {prices.error ? <ErrorNote error={prices.error} onRetry={() => prices.refetch()} /> : null}
+        {prices.data && prices.data.length === 0 ? (
+          <EmptyState
+            title="Nenhum preço registrado aqui."
+            description="Escaneie uma nota deste mercado para começar."
+          />
+        ) : null}
+        {visible.length > 0 ? (
+          <ListGroup title="Preços">
+            {visible.map((row) => (
+              <ProductPriceRow
+                key={row.product_id}
+                row={row}
+                quantityInList={quantityInList.get(row.product_id) ?? 0}
+                onPress={() => setSelected(row)}
+              />
+            ))}
+          </ListGroup>
+        ) : null}
+        {matching.length > visible.length ? (
+          <Button variant="outline" onPress={() => setShowAll(true)}>
+            <Text>Mostrar todos os {matching.length} produtos</Text>
+          </Button>
+        ) : null}
+        {prices.data && prices.data.length > 0 && matching.length === 0 ? (
+          <Text className="text-sm text-muted-foreground">
+            Nenhum produto deste mercado combina com a busca.
+          </Text>
+        ) : null}
+      </View>
+      {/* Room so the last row is not hidden behind the cart button. */}
+      <View style={{ height: CART_BUTTON_SIZE + 16 }} />
+    </DetailScreen>
   );
 }
 
@@ -384,7 +376,11 @@ function ProductSheet({
           )}
           {addToList.error ? <ErrorNote error={addToList.error} /> : null}
           {createList.error ? <ErrorNote error={createList.error} /> : null}
-          <Button variant="ghost" size="sm" className="self-start" onPress={() => setMode('actions')}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-start"
+            onPress={() => setMode('actions')}>
             <Text>Voltar</Text>
           </Button>
         </View>
@@ -611,17 +607,18 @@ function CartRow({
       : 'Fora do catálogo: sem preço';
   return (
     <View
-      className={cn(
-        'flex-row items-center gap-3 px-4 py-2.5',
-        !last && 'border-b border-border'
-      )}>
+      className={cn('flex-row items-center gap-3 px-4 py-2.5', !last && 'border-b border-border')}>
       <View className="flex-1 gap-0.5">
         <Text className="font-sans-medium text-sm text-foreground" numberOfLines={2}>
           {titleCase(item.description)}
         </Text>
         <Text className="text-xs text-muted-foreground">{detail}</Text>
       </View>
-      <View className={cn('flex-row items-center rounded-full border border-border', busy && 'opacity-50')}>
+      <View
+        className={cn(
+          'flex-row items-center rounded-full border border-border',
+          busy && 'opacity-50'
+        )}>
         <Pressable
           onPress={() =>
             atMinimum

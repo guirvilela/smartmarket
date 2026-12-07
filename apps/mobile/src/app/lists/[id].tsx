@@ -1,13 +1,13 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { CheckIcon, Trash2Icon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
+import { DetailScreen, HeroHeader } from '@/components/detail-screen';
 import { Badge, EmptyState, ErrorNote, Loading } from '@/components/feedback';
 import { Field } from '@/components/field';
 import { ListGroup, ListRow } from '@/components/list-group';
 import { Price } from '@/components/price';
-import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -67,15 +67,19 @@ export default function ShoppingListScreen() {
   const typing = selected !== null || term.trim().length > 0;
 
   return (
-    <>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: list.data?.name ?? 'Lista',
-          headerBackTitle: 'Listas',
-        }}
-      />
-      <Screen topInset={false}>
+    <DetailScreen>
+      <HeroHeader eyebrow="Lista de compras" title={list.data?.name ?? 'Lista'}>
+        {list.data ? (
+          <Text className="text-sm text-muted-foreground">
+            {items.length === 0
+              ? 'Nenhum item ainda'
+              : `${items.length} ${items.length === 1 ? 'item' : 'itens'}${
+                  linked < items.length ? ` · ${items.length - linked} fora do catálogo` : ''
+                }`}
+          </Text>
+        ) : null}
+      </HeroHeader>
+      <>
         {list.isPending ? <Loading /> : null}
         {list.error ? <ErrorNote error={list.error} onRetry={() => list.refetch()} /> : null}
 
@@ -229,7 +233,7 @@ export default function ShoppingListScreen() {
             ) : null}
           </View>
         ) : null}
-      </Screen>
-    </>
+      </>
+    </DetailScreen>
   );
 }
