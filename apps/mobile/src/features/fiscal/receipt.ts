@@ -17,6 +17,9 @@ export interface ReceiptStore {
   cnpj: string;
   legalName: string | null;
   tradeName: string | null;
+  street: string | null;
+  number: string | null;
+  neighborhood: string | null;
   city: string | null;
   uf: string | null;
   /** Address text as printed, for display and manual review. */

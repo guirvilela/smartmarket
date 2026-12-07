@@ -10,6 +10,12 @@ describe('parseBrlAmount', () => {
     ['0,00', 0],
     ['-5,10', -5.1],
     ['12', 12],
+    // MG totals block: dot decimal, no comma
+    ['97.69', 97.69],
+    ['R$ 0.50', 0.5],
+    ['1234.56', 1234.56],
+    // a lone dot followed by three digits is still a thousands separator
+    ['1.234', 1234],
   ])('parses %s as %s', (text, expected) => {
     expect(parseBrlAmount(text)).toBe(expected);
   });

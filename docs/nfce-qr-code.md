@@ -74,3 +74,26 @@ NFC-e de consumidor, pelo que se sabe; a confirmar se algum dia fizer sentido.
 
 Observação de teste: emuladores antigos (WebView Chrome 83, imagem Android 11) ficam presos em
 "Verifying…"; use um celular atual ou uma imagem Android 15.
+
+## A página da nota em MG (validada com uma nota real em 06/12/2026)
+
+Fixture: `apps/mobile/src/features/fiscal/__fixtures__/mg-real-receipt.html` (página real do portal, com o
+CPF do consumidor trocado pelo valor de teste 123.456.789-09 e o `javax.faces.ViewState` substituído). O que
+o parser lê e de onde:
+
+| Dado | Onde está na página |
+| --- | --- |
+| Emitente | `<th class="text-uppercase"><h4><b>RAZÃO SOCIAL (NOME FANTASIA)</b></h4></th>`; o parêntese final vira `tradeName` |
+| CNPJ e IE | `CNPJ: 21414958002061 -, Inscrição Estadual: 5962831452090` (texto de um `<td>`) |
+| Endereço | uma linha `LOGRADOURO, NÚMERO, BAIRRO, <IBGE> - CIDADE, UF`, separada em campos |
+| Itens | `<tbody id="myTable">`: `<h7>DESCRIÇÃO</h7>(Código: N)`, `Qtde total de ítens: 0.8850`, `UN: KG`, `Valor total R$: R$ 6,19` (sem preço unitário nem GTIN) |
+| Totais | bloco `<strong>Valor total R$</strong>` / `<strong>Valor pago R$</strong>` com **ponto decimal** (`97.69`) |
+| Emissão | tabela com cabeçalho `Modelo \| Série \| Número \| Data Emissão` e a célula `06/12/2026 09:22:47` na mesma coluna |
+| Chave de acesso | com pontuação fiscal: `31-26/12-21.414.958/0020-61-65-002-000.728.458-140.744.1812` (qualquer sequência com 44 dígitos é testada pelo DV) |
+| Consumidor | painel "Consumidor" com tabela `Nome / Razão Social \| CPF \| UF`; o CPF vem como 11 dígitos sem pontuação |
+
+Redação antes do upload (`redactPersonalData`): todas as células da tabela do painel "Consumidor" são
+apagadas; CPFs com rótulo, CPFs formatados fora de números fiscais maiores e números de 11 dígitos com
+dígitos verificadores de CPF também. O trecho `000.728.458-14` da chave parece um CPF formatado e é
+preservado pela regra de contexto. O parser confere a soma dos itens com o total impresso (`97.69`) e
+rejeita a página se divergirem.

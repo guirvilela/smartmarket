@@ -60,12 +60,16 @@ preso em "Verifying…"; esses esquemas só valem em sub-frames). Quando `#myTab
 HTML → `parseMgReceiptHtml` → tela de revisão → upload do HTML redigido para
 `fiscal-documents/<família>/<chave>.html` → RPC `import_invoice` → detalhe da compra.
 
-HTML da nota de MG: itens em `<tbody id="myTable">` com `<h7>DESCRIÇÃO</h7>` e `(Código: N)`, `Qtde total
-de ítens: 1.8880`, `UN: KG`, `Valor total R$: R$ 33,95` (sem preço unitário, GTIN ou desconto); totais em
-`<strong>Valor total R$</strong>` → 196.02; chave formatada no accordion; emitente MAGLIONI RIBEIRO & CIA
-LTDA (PRINCESA), CNPJ 21414958002061, Varginha-MG; 12 itens somando R$ 196,02. O parser foi escrito contra
-um **fixture sintético** com essa estrutura (`src/features/fiscal/__fixtures__/mg-synthetic-receipt.html`);
-quando o HTML real chegar, substituir o fixture e ajustar seletores.
+HTML da nota de MG, **validado com a página real** (fixture sanitizado
+`src/features/fiscal/__fixtures__/mg-real-receipt.html`; o sintético `mg-synthetic-receipt.html` continua
+cobrindo o leiaute com rótulos inline): itens em `<tbody id="myTable">` com `<h7>DESCRIÇÃO</h7>(Código: N)`,
+`Qtde total de ítens: 0.8850`, `UN: KG`, `Valor total R$: R$ 6,19` (sem preço unitário nem GTIN); totais em
+`<strong>Valor total R$</strong>`/`Valor pago R$` com **ponto decimal** (`97.69`); emissão numa tabela
+`Modelo | Série | Número | Data Emissão`; chave com pontuação fiscal
+(`31-26/12-21.414.958/0020-61-65-002-000.728.458-140.744.1812`); emitente `<th class="text-uppercase"><h4>`
+"RAZÃO SOCIAL (NOME FANTASIA)"; endereço `LOGRADOURO, NÚMERO, BAIRRO, <IBGE> - CIDADE, UF`; consumidor num
+painel com tabela `Nome / Razão Social | CPF | UF` e CPF em 11 dígitos sem pontuação (a redação apaga todas
+as células desse painel e qualquer número de 11 dígitos com DV de CPF; detalhes em `docs/nfce-qr-code.md`).
 
 ## Stack e decisões (detalhes em docs/adr)
 
@@ -105,50 +109,59 @@ banco e service_role nunca no repositório. Regras de domínio acordadas em `doc
 (catálogo compartilhado; nota importada uma única vez no sistema via fingerprint SHA-256 da chave, que
 sobrevive à exclusão; preços sem vínculo com conta/compra; exclusão apaga só dados pessoais).
 
-## Estado atual (06/12/2026)
+## Estado atual (07/12/2026)
 
 Concluído e no GitHub:
 
 - Pivô para Supabase: migrações completas e validadas localmente (PostgreSQL 16 embarcado + shim de
   `auth`/`storage`; cenário com convite, importação idempotente, matching entre lojas, estatísticas,
-  comparação de lista, RLS, imutabilidade de preços, políticas do bucket). ADR-0003, `docs/supabase-setup.md`.
+  comparação de lista, sugestões, RLS, imutabilidade de preços, políticas do bucket). ADR-0003,
+  `docs/supabase-setup.md`. 8 migrações aplicadas no projeto remoto.
 - App: autenticação e-mail/senha (login, cadastro), abas, Início (comparação da lista ativa por supermercado,
-  economia potencial, lista de supermercados conhecidos), Supermercado (lista precificada + montar lista),
-  Histórico (gasto do mês, compras e detalhe com itens → produto), Produto (último preço, min/médio/máx,
-  confiança, preço por loja), Listas (criar, itens do catálogo ou texto livre, marcar, comparar por
-  supermercado com cobertura), Conta (nome, família, membros, convite, entrar por código, sair), Scanner
-  (`/scanner`), Importação assistida (cartão de verificação sobre a WebView, allowlist, revisão, salvar).
-  Módulo fiscal portado para TypeScript; **146 testes**, typecheck e lint verdes; `expo export` fecha o
-  bundle. Último commit: `a0baf8c`.
-- Correções após teste no aparelho/emulador: scanner ficava preto no Expo Go (conflito entre a aba `scan` e
-  a rota do scanner → rota própria `/scanner`); rótulos da tab bar cortados no iPhone (altura
-  `58 + insets.bottom`); Turnstile preso em "Verifying…" (`originWhitelist` bloqueava os frames internos do
-  widget → `WEBVIEW_ORIGIN_WHITELIST` + `isAllowedNavigation(..., isTopFrame)`); portal escondido atrás do
-  cartão "Confirme que é você" com auto-"Visualizar" após o token.
+  economia potencial, supermercados conhecidos com última compra), Supermercado (lista precificada + montar
+  lista), Histórico (gasto do mês, compras e detalhe com itens → produto), Produto (último preço, min/médio/
+  máx, confiança, preço por loja), Listas (criar, itens do catálogo ou texto livre, **sugestões de um toque**
+  vindas do histórico da família via `suggest_list_products`, marcar, comparar por supermercado com
+  cobertura), Conta (nome, família, membros, convite, entrar por código, sair), Scanner (`/scanner`),
+  Importação assistida (pré-checagem de nota já cadastrada antes do portal, cartão de verificação sobre a
+  WebView, revisão com "Cancelar", tela de sucesso "Compra registrada com sucesso" com "Visualizar
+  compra"/"Voltar pro início", tela "Nota já cadastrada"). **164 testes**, typecheck e lint verdes.
+- **Primeira nota real importada pelo Guilherme no celular (06/12, 12 itens, R$ 97,69) com sucesso.** O HTML
+  real virou fixture sanitizado e o parser foi ajustado: chave com pontuação fiscal, totais com ponto decimal
+  (antes caíam no fallback da soma dos itens, ou seja, a checagem contra o total impresso não acontecia),
+  data de emissão em tabela, endereço completo, nome fantasia, detecção do consumidor em tabela. A redação
+  **deixava passar o CPF em 11 dígitos sem pontuação** (só pegava o formatado, e ainda marcava um trecho da
+  chave como CPF); corrigida (painel "Consumidor" apagado por inteiro + DV de CPF) e o documento já
+  armazenado foi substituído pela versão redigida. Dados da loja e da nota corrigidos à mão no banco
+  (razão social/nome fantasia/endereço; `issued_at` 09:22:47 com `issued_at_source = DOCUMENT`).
+- Correções após testes no aparelho: scanner preto no Expo Go (rota própria `/scanner`); tab bar cortada
+  no iPhone; Turnstile preso (`originWhitelist` + frames); **iOS 26: o header nativo é Liquid Glass
+  translúcido e o conteúdo fica embaixo dele** → `Screen` usa `contentInsetAdjustmentBehavior="automatic"`
+  quando há header (`topInset={false}`); Início não atualizava após importar (faltava invalidar
+  `stores`/`lists` no `useImportReceipt`).
+- Testes de componente funcionam (`@testing-library/react-native` 14: `render`/`fireEvent` são
+  **assíncronos**, sempre `await`); `lucide-react-native` é mockado em `jest.setup.js` (o barrel ESM
+  com ~1.600 ícones travava o Jest por minutos).
 - Removidos: `apps/api`, `infrastructure/`, `docs/firebase-setup.md`.
 
-Migrações aplicadas ao projeto remoto (`supabase db push --remote`; o CLI 3.x exige `--remote`) e auth
-configurado via `supabase config push` (config.jsonc podado para declarar só: redirect URLs, confirmação de
-e-mail desligada, senha mínima 8). Testado no emulador com Expo Go contra o projeto real: cadastro cria
-perfil + família (trigger), Início, criação de lista e item (RLS), scanner lê QR pela câmera virtual, portal
-da SEFAZ-MG abre dentro do cartão com widget + botão visíveis. O Turnstile não conclui no emulador Pixel_2
-API 30 (WebView Chrome 83 de 2020); AVD `Pixel_7_API35` foi criado (system image android-35) mas o boot não
-foi verificado. Num celular atual o widget deve passar e o app toca em "Visualizar". Conta de teste:
-gui@gmail.com. O parser HTML **ainda não viu uma nota real**.
+Conta de teste (mesma família do Guilherme no celular): gui@gmail.com. Ferramentas remotas que funcionam
+sem Docker: `npx supabase@3.5.0 db push --remote --yes`, `db query --remote [--read-only] --file x.sql`,
+`storage ls|cp|rm ss:///bucket/... --remote --experimental` (upload só com caminho relativo e sem objeto
+existente: `rm` antes de `cp`).
 
 ## Pendências que dependem do Guilherme
 
-1. (feito) Migrações e config aplicadas ao projeto. Para novas migrações: `npx supabase@3 db push --remote`.
-2. Testar a importação no celular (Expo Go) com a nota de hoje: QR → cartão de verificação → revisão →
-   salvar. Se o Turnstile travar também no celular, reportar o que aparece no cartão; se o parser falhar no
-   HTML real, usar "Mostrar o portal completo", capturar o erro/HTML e ajustar `parseMgReceiptHtml` e os
-   seletores do `restyle()` em `receipt-capture.ts` (`#myTable`, botão "Visualizar", `.cf-turnstile`).
+1. Testar no celular as telas novas: input da lista no iOS 26 (não pode ficar sob o header), sugestões de
+   um toque, "Cancelar" na revisão, tela de sucesso após importar, "Nota já cadastrada" ao reler o mesmo QR.
+2. Importar notas de outros supermercados para a comparação ter com o que trabalhar.
 3. Decidir sobre Google Sign-In (precisa de credenciais OAuth no Google Cloud).
 
 ## Plano restante
 
-- Validar ponta a ponta no Expo Go com o projeto real; ajustar o parser com o HTML real; tratar casos do
-  portal (sessão expirada, nota não encontrada, nota cancelada).
+- Tratar casos do portal (sessão expirada, nota não encontrada, nota cancelada) e confirmar o leiaute com
+  notas de outros emitentes de MG (só um supermercado foi visto até agora).
+- Histórico: gráfico de gastos por mês (barras, últimos 6 meses) e por supermercado; pedido pelo Guilherme,
+  fora do MVP original. Dados já existem em `invoices` (`issued_at`, `total_amount`, `store_id`).
 - Enriquecimento de lojas via BrasilAPI no app (`enrich_store`), com allowlist e timeout.
 - Importação por XML (parser TS com os mesmos cuidados do Java removido: sem DTD/entidades; verificar
   `cStat` de autorização) e cadastro manual sem preço.

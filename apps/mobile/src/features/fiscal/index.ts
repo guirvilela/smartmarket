@@ -8,7 +8,7 @@ export { parseBrlAmount, parseQuantity, roundMoney } from './money';
 export { parseNfceQrCode } from './qr-code';
 export type { EmissionMode, FiscalEnvironment, NfceQrCode, QrCodeContingency } from './qr-code';
 export type { Receipt, ReceiptItem, ReceiptStore } from './receipt';
-export { REDACTED, redactPersonalData } from './redaction';
+export { isCpf, REDACTED, redactPersonalData } from './redaction';
 export { UF_BY_IBGE_CODE, UF_NAMES } from './uf';
 export type { Uf } from './uf';
 export {

@@ -41,12 +41,24 @@ const ITEM_UNIT = /\bUN\s*:\s*([A-Za-zÀ-ú]{1,6})/;
 const ITEM_TOTAL = /Valor\s*total\s*R\$\s*:?\s*(?:R\$\s*)?([\d.,]+)/i;
 const ITEM_UNIT_PRICE = /Vl\.?\s*Unit(?:[áa]rio)?\.?\s*:?\s*(?:R\$\s*)?([\d.,]+)/i;
 const ITEM_GTIN = /\b(?:GTIN|EAN|C[óo]d\.?\s*Barras)\s*:?\s*(\d{8,14})\b/i;
-const EMISSION = /Emiss[ãa]o\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/i;
+const DATE_TIME = /(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/;
+const EMISSION = new RegExp(`Emiss[ãa]o\\s*:?\\s*${DATE_TIME.source}`, 'i');
+const EMISSION_HEADER = /^Data\s*(?:de\s*)?Emiss[ãa]o$/i;
 const CNPJ = /CNPJ\s*:?\s*(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})/i;
-const CPF_OR_CNPJ_CONSUMER =
-  /Consumidor[\s\S]{0,400}?(CPF|CNPJ)\s*:?\s*(\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})/i;
-const ACCESS_KEY_CANDIDATE = /\b(\d{4}(?:\s?\d{4}){10})\b/g;
+const CONSUMER_HEADING = /Consumidor(?!\s+(?:Eletr[ôo]nica|final))/gi;
+const CPF_OR_CNPJ_AFTER_LABEL =
+  /(CPF|CNPJ)\s*:?\s*(\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)/i;
+const PERSON_DOCUMENT = /(?:^|\D)(\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)/;
+/**
+ * The key is printed in groups of four ("3126 1221 …") on most portals and with fiscal punctuation on
+ * MG ("31-26/12-21.414.958/0020-61-65-002-000.728.458-140.744.1812"); any digit run with separators
+ * that amounts to 44 digits is a candidate.
+ */
+const ACCESS_KEY_CANDIDATE = /\d[\d\s.\-/]{42,90}\d/g;
 const CITY_UF = /([A-ZÀ-Ú][A-Za-zÀ-ú'\s]{2,40}?)\s*[-,/]\s*([A-Z]{2})\b/;
+/** "AVENIDA PRINCESA DO SUL, 630, JARDIM ANDRADE, 3170701 - VARGINHA, MG" (IBGE code before the city). */
+const MG_ADDRESS = /^(.+?),\s*([^,]+?),\s*(.+?),\s*(\d{7})\s*-\s*([^,]+?),\s*([A-Z]{2})$/;
+const TRADE_NAME_SUFFIX = /^(.*\S)\s*\(([^()]{2,80})\)$/;
 
 export function parseMgReceiptHtml(html: string, options: ParseMgReceiptOptions = {}): Receipt {
   const root = parse(html, { blockTextElements: { script: false, style: false } });
@@ -76,7 +88,7 @@ export function parseMgReceiptHtml(html: string, options: ParseMgReceiptOptions 
   const otherAmount =
     labeledAmount(root, pageText, /(?:Acr[ée]scimos?|Outras?\s*despesas?)\s*R\$/i) ?? 0;
   const totalAmount =
-    labeledAmount(root, pageText, /Valor\s*a\s*pagar\s*R\$/i) ??
+    labeledAmount(root, pageText, /Valor\s*(?:a\s*)?pag(?:ar|o)\s*R\$/i) ??
     roundMoney(itemsTotal - discountAmount + otherAmount);
 
   if (Math.abs(itemsSum - itemsTotal) > 0.05) {
@@ -93,10 +105,11 @@ export function parseMgReceiptHtml(html: string, options: ParseMgReceiptOptions 
 
   const accessKey = findAccessKey(pageText, options.expectedAccessKey);
   const store = parseStore(root, pageText, accessKey);
-  const issuedAt = parseEmission(pageText, accessKey.uf);
+  const issuedAt = parseEmission(root, pageText, accessKey.uf);
   if (!issuedAt) {
     warnings.push('A data de emissão não foi encontrada; a data da importação será usada.');
   }
+  const consumerIdentified = detectConsumer(pageText);
 
   return {
     accessKey,
@@ -107,7 +120,7 @@ export function parseMgReceiptHtml(html: string, options: ParseMgReceiptOptions 
     discountAmount,
     otherAmount,
     totalAmount,
-    consumerIdentified: CPF_OR_CNPJ_CONSUMER.test(pageText),
+    consumerIdentified,
     warnings,
   };
 }
@@ -173,21 +186,28 @@ function labeledAmount(root: HTMLElement, pageText: string, label: RegExp): numb
     const fromParent = parseBrlAmount(firstAmount(afterLabel));
     if (fromParent !== null) return fromParent;
   }
-  const pattern = new RegExp(`${label.source}\\s*:?\\s*(?:R\\$\\s*)?([\\d.]+,\\d{2})`, 'i');
+  const pattern = new RegExp(`${label.source}\\s*:?\\s*(?:R\\$\\s*)?([\\d.]+,\\d{2}|\\d+\\.\\d{2})`, 'i');
   return parseBrlAmount(pattern.exec(pageText)?.[1]);
 }
 
+/** "1.234,56", "33,95" or the dot-decimal "97.69" of MG's totals block. */
 function firstAmount(text: string): string | null {
-  return /\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2}/.exec(text)?.[0] ?? null;
+  return /\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2}|\d+\.\d{2}(?!\d)/.exec(text)?.[0] ?? null;
 }
 
 function findAccessKey(pageText: string, expected?: AccessKey): AccessKey {
   const found: AccessKey[] = [];
   for (const match of pageText.matchAll(ACCESS_KEY_CANDIDATE)) {
-    try {
-      found.push(parseAccessKey(match[1]));
-    } catch {
-      // Other 44-digit sequences (protocol numbers) are not keys.
+    const digits = match[0].replace(/\D/g, '');
+    // A run may glue the key to a neighbouring number; every 44-digit window is tried and only a
+    // sequence with a valid check digit and model counts.
+    for (let start = 0; start + 44 <= digits.length; start += 1) {
+      try {
+        found.push(parseAccessKey(digits.slice(start, start + 44)));
+        break;
+      } catch {
+        // Protocol numbers and other digit runs are not keys.
+      }
     }
   }
   if (expected) {
@@ -210,47 +230,158 @@ function parseStore(root: HTMLElement, pageText: string, accessKey: AccessKey): 
   const cnpjMatch = CNPJ.exec(pageText);
   const cnpjDigits = cnpjMatch ? cnpjMatch[1]!.replace(/\D/g, '') : accessKey.issuerDocument;
   const cnpj = cnpjDigits === accessKey.issuerDocument ? cnpjDigits : accessKey.issuerDocument;
-
+  // MG prints the issuer as <th class="text-uppercase"><h4><b>NAME (TRADE NAME)</b></h4></th>.
   let legalName: string | null =
-    root.querySelector('.txtTopo, #u20, .emitente h4, .emitente .nome')?.text.trim() || null;
-  let rawAddress: string | null = null;
-  if (cnpjMatch) {
+    root
+      .querySelector('.txtTopo, #u20, .emitente h4, .emitente .nome, th.text-uppercase h4')
+      ?.text.trim() || null;
+  if (cnpjMatch && !legalName) {
     const before = pageText.slice(Math.max(0, cnpjMatch.index - 160), cnpjMatch.index);
+    const line = before
+      .split(/\s{2,}|\n/)
+      .filter((part) => part.trim().length > 0)
+      .pop();
+    legalName = line?.replace(/^(Emitente|Nome|Raz[ãa]o Social)\s*:?\s*/i, '').trim() || null;
+  }
+  legalName = legalName ? normalizeWhitespace(legalName).slice(0, 200) : null;
+  let tradeName: string | null = null;
+  const suffix = legalName ? TRADE_NAME_SUFFIX.exec(legalName) : null;
+  if (suffix) {
+    legalName = suffix[1]!;
+    tradeName = suffix[2]!.trim();
+  }
+
+  const address = parseAddress(root, pageText, cnpjMatch);
+  return {
+    cnpj,
+    legalName,
+    tradeName,
+    street: address.street,
+    number: address.number,
+    neighborhood: address.neighborhood,
+    city: address.city,
+    uf: address.uf ?? accessKey.uf,
+    rawAddress: address.raw,
+  };
+}
+
+interface ParsedAddress {
+  raw: string | null;
+  street: string | null;
+  number: string | null;
+  neighborhood: string | null;
+  city: string | null;
+  uf: string | null;
+}
+
+/**
+ * The address is a single line. MG's layout ("STREET, NUMBER, NEIGHBOURHOOD, IBGE - CITY, UF") is
+ * split into fields; any other line ending in "CITY - UF" or "CITY, UF" gives at least the city.
+ */
+function parseAddress(
+  root: HTMLElement,
+  pageText: string,
+  cnpjMatch: RegExpExecArray | null
+): ParsedAddress {
+  const empty: ParsedAddress = {
+    raw: null,
+    street: null,
+    number: null,
+    neighborhood: null,
+    city: null,
+    uf: null,
+  };
+  const lines = root
+    .querySelectorAll('td, div, p, span, li')
+    .map((element) => normalizeWhitespace(element.text))
+    .filter((text) => text.length > 0 && text.length < 200 && !text.includes('\n'));
+  const structured = lines.find((text) => MG_ADDRESS.test(text));
+  if (structured) {
+    const [, street, number, neighborhood, , city, uf] = MG_ADDRESS.exec(structured)!;
+    return {
+      raw: structured,
+      street: street!.trim(),
+      number: number!.trim(),
+      neighborhood: neighborhood!.trim(),
+      city: city!.trim(),
+      uf: uf!,
+    };
+  }
+  let raw: string | null = null;
+  if (cnpjMatch) {
     const after = pageText.slice(
       cnpjMatch.index + cnpjMatch[0].length,
       cnpjMatch.index + cnpjMatch[0].length + 240
     );
-    if (!legalName) {
-      const line = before
-        .split(/\s{2,}|\n/)
-        .filter((part) => part.trim().length > 0)
-        .pop();
-      legalName = line?.replace(/^(Emitente|Nome|Raz[ãa]o Social)\s*:?\s*/i, '').trim() || null;
-    }
     const addressEnd = after.search(
       /Consumidor|Emiss[ãa]o|Chave de acesso|Protocolo|Inscri[çc][ãa]o Estadual|IE\s*:/i
     );
-    rawAddress = normalizeWhitespace(addressEnd >= 0 ? after.slice(0, addressEnd) : after) || null;
+    raw = normalizeWhitespace(addressEnd >= 0 ? after.slice(0, addressEnd) : after) || null;
   }
-  const cityUf = rawAddress ? CITY_UF.exec(rawAddress) : null;
-  return {
-    cnpj,
-    legalName: legalName ? normalizeWhitespace(legalName).slice(0, 200) : null,
-    tradeName: null,
-    city: cityUf?.[1]?.trim() ?? null,
-    uf: cityUf?.[2] ?? accessKey.uf,
-    rawAddress,
-  };
+  const cityUf = raw ? CITY_UF.exec(raw) : null;
+  if (!cityUf) return { ...empty, raw };
+  return { ...empty, raw, city: cityUf[1]!.trim(), uf: cityUf[2]! };
 }
 
-function parseEmission(pageText: string, uf: Uf): string | null {
-  const match = EMISSION.exec(pageText);
+/**
+ * Emission date and time. MG shows it in a table whose header row reads "Modelo | Série | Número |
+ * Data Emissão", so the value is the cell under that header; other layouts print "Emissão: dd/mm/aaaa".
+ */
+function parseEmission(root: HTMLElement, pageText: string, uf: Uf): string | null {
+  const fromTable = root
+    .querySelectorAll('th')
+    .filter((header) => EMISSION_HEADER.test(normalizeWhitespace(header.text)))
+    .map((header) => {
+      const columns = header.parentNode?.querySelectorAll('th') ?? [];
+      const column = columns.indexOf(header);
+      const table = closest(header, 'table');
+      const firstRow = table?.querySelector('tbody tr') ?? null;
+      const cell = firstRow?.querySelectorAll('td')[column];
+      return cell ? DATE_TIME.exec(normalizeWhitespace(cell.text)) : null;
+    })
+    .find((match) => match !== null);
+  const match = fromTable ?? EMISSION.exec(pageText);
   if (!match) return null;
   const [, day, month, year, hour, minute, second = '00'] = match;
   const offset = UF_UTC_OFFSET[uf] ?? '-03:00';
   const iso = `${year}-${month}-${day}T${hour}:${minute}:${second}${offset}`;
   return Number.isNaN(new Date(iso).getTime()) ? null : iso;
 }
+
+/**
+ * Whether the buyer is identified on the document: a CPF/CNPJ-shaped number in the text that follows
+ * a "Consumidor" heading, up to the next section. MG lays it out as a table (Nome / Razão Social |
+ * CPF | UF) whose cells are empty for anonymous purchases; other layouts print "CPF: 123.456.789-09".
+ * "Nota Fiscal de Consumidor Eletrônica" and "Consumidor final" are not headings of that kind.
+ */
+function detectConsumer(pageText: string): boolean {
+  for (const match of pageText.matchAll(CONSUMER_HEADING)) {
+    const window = pageText.slice(match.index, match.index + 400);
+    const cutAt = window
+      .slice(match[0].length)
+      .search(/Chave de acesso|Emitente|Informa[çc][õo]es|Protocolo|Emiss[ãa]o/i);
+    const block = cutAt >= 0 ? window.slice(0, match[0].length + cutAt) : window;
+    if (CPF_OR_CNPJ_AFTER_LABEL.test(block) || PERSON_DOCUMENT.test(block)) return true;
+  }
+  return false;
+}
+
+function closest(element: HTMLElement, selector: string): HTMLElement | null {
+  let current: HTMLElement | null = element.parentNode;
+  while (current) {
+    if (matchesSelector(current, selector)) return current;
+    current = current.parentNode;
+  }
+  return null;
+}
+
+function matchesSelector(element: HTMLElement, selector: string): boolean {
+  if (selector.startsWith('.')) {
+    return element.classList?.contains(selector.slice(1)) ?? false;
+  }
+  return element.rawTagName?.toLowerCase() === selector;
+}
+
 
 function normalizeWhitespace(text: string): string {
   return text
