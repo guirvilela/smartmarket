@@ -41,7 +41,12 @@ export default function PurchasesScreen() {
           </View>
         ) : null}
       </View>
-      {purchases.isPending ? <Loading /> : null}
+      {/* The screen drops its own horizontal padding for the FlatList, so loose children pad themselves. */}
+      {purchases.isPending ? (
+        <View className="px-5">
+          <Loading />
+        </View>
+      ) : null}
       {purchases.error ? (
         <View className="px-5">
           <ErrorNote error={purchases.error} onRetry={() => purchases.refetch()} />
