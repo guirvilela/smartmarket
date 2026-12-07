@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { XIcon } from 'lucide-react-native';
+import { CheckIcon, ReceiptTextIcon, XIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,7 +25,7 @@ import {
   type Receipt,
 } from '@/features/fiscal';
 import { useCurrentHousehold } from '@/features/households/api';
-import { useImportReceipt } from '@/features/purchases/api';
+import { useExistingPurchase, useImportReceipt } from '@/features/purchases/api';
 import {
   FULL_PAGE_SCRIPT,
   parseWebViewMessage,
@@ -36,8 +36,10 @@ import {
   RECEIPT_CAPTURE_SCRIPT,
   type PageStateMessage,
 } from '@/features/purchases/receipt-capture';
-import { formatCnpj, formatDateTime, formatQuantity, titleCase } from '@/lib/format';
+import { formatCnpj, formatCurrency, formatDateTime, formatQuantity, titleCase } from '@/lib/format';
+import { toAppError } from '@/lib/supabase/errors';
 import { THEME } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 
 /** react-native-webview adds the frame flag to the navigation event but does not export the type. */
 type LoadRequest = WebViewNavigation & { isTopFrame?: boolean };
@@ -45,7 +47,20 @@ type LoadRequest = WebViewNavigation & { isTopFrame?: boolean };
 type Step =
   | { kind: 'portal' }
   | { kind: 'review'; receipt: Receipt; html: string }
+  | { kind: 'saved'; invoiceId: string; receipt: Receipt }
+  /** The receipt is already in the system; `invoiceId` is known only when it belongs to this household. */
+  | { kind: 'duplicate'; invoiceId: string | null }
   | { kind: 'error'; error: unknown };
+
+/** Back to the Início tab: pop everything above the tabs, then select the first tab. */
+function goHome() {
+  router.dismissAll();
+  router.navigate('/');
+}
+
+function openPurchase(invoiceId: string, imported: 'new' | 'existing') {
+  router.replace({ pathname: '/purchases/[id]', params: { id: invoiceId, imported } });
+}
 
 export default function ImportScreen() {
   const { qr } = useLocalSearchParams<{ qr?: string }>();
@@ -81,6 +96,8 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
   const insets = useSafeAreaInsets();
   const { household } = useCurrentHousehold();
   const importReceipt = useImportReceipt();
+  // Known receipts stop here, before the portal and its verification: nothing to gain from reading them again.
+  const existing = useExistingPurchase(qrCode.accessKey.value);
   // WebView<P> intersects its props with P; "object" keeps them intact (the default "undefined" collapses them to never).
   const webViewRef = React.useRef<WebView<object>>(null);
   const [step, setStep] = React.useState<Step>({ kind: 'portal' });
@@ -134,13 +151,61 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
         documentHtml: html,
         source: 'HTML_MG',
       });
-      router.replace({
-        pathname: '/purchases/[id]',
-        params: { id: result.invoice_id, imported: result.already_imported ? 'existing' : 'new' },
-      });
-    } catch {
-      // The mutation exposes the error; it is rendered below the summary.
+      setStep(
+        result.already_imported
+          ? { kind: 'duplicate', invoiceId: result.invoice_id }
+          : { kind: 'saved', invoiceId: result.invoice_id, receipt }
+      );
+    } catch (error) {
+      if (toAppError(error).code === 'INVOICE_ALREADY_IMPORTED') {
+        setStep({ kind: 'duplicate', invoiceId: null });
+      }
+      // Other failures stay on the review step: the mutation exposes them below the summary.
     }
+  }
+
+  if (step.kind === 'saved') {
+    return (
+      <OutcomeStep
+        tone="success"
+        title="Compra registrada com sucesso"
+        description={`${storeLabel(step.receipt)} · ${formatCurrency(step.receipt.totalAmount)}. Os preços da nota já entraram na comparação de supermercados.`}
+        primary={{
+          label: 'Visualizar compra',
+          onPress: () => openPurchase(step.invoiceId, 'new'),
+        }}
+      />
+    );
+  }
+
+  const duplicateId =
+    step.kind === 'duplicate' ? step.invoiceId : (existing.data?.id ?? null);
+  if (step.kind === 'duplicate' || existing.data) {
+    return (
+      <OutcomeStep
+        tone="attention"
+        title="Nota já cadastrada"
+        description={
+          duplicateId
+            ? 'Esta nota já está no seu histórico e não pode ser registrada de novo.'
+            : 'Esta nota já consta no sistema e não pode ser registrada de novo.'
+        }
+        primary={
+          duplicateId
+            ? { label: 'Ver compra', onPress: () => openPurchase(duplicateId, 'existing') }
+            : null
+        }
+      />
+    );
+  }
+
+  if (existing.isPending) {
+    return (
+      <View className="flex-1 items-center justify-center gap-3 bg-background">
+        <ActivityIndicator color={THEME.light.primary} />
+        <Text className="text-sm text-muted-foreground">Conferindo a nota…</Text>
+      </View>
+    );
   }
 
   if (step.kind === 'review') {
@@ -287,9 +352,6 @@ function ReviewStep({
   onCancel: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const storeName = receipt.store.legalName
-    ? titleCase(receipt.store.legalName)
-    : `CNPJ ${formatCnpj(receipt.store.cnpj)}`;
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <ScrollView contentContainerClassName="gap-5 px-5 pb-6 pt-4">
@@ -297,7 +359,7 @@ function ReviewStep({
           <View className="flex-1 gap-1">
             <Text className="text-sm text-muted-foreground">Confira antes de salvar</Text>
             <Text className="font-sans-bold text-2xl tracking-tight text-foreground">
-              {storeName}
+              {storeLabel(receipt)}
             </Text>
             <Text className="text-sm text-muted-foreground">
               {receipt.issuedAt
@@ -372,6 +434,71 @@ function ReviewStep({
         </Button>
         <Button className="flex-1" size="lg" onPress={onSave} disabled={saving}>
           <Text>{saving ? 'Salvando…' : 'Salvar compra'}</Text>
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+function storeLabel(receipt: Receipt): string {
+  const name = receipt.store.tradeName ?? receipt.store.legalName;
+  return name ? titleCase(name) : `CNPJ ${formatCnpj(receipt.store.cnpj)}`;
+}
+
+/**
+ * Closing screen of the import: a saved purchase (check) or a receipt that was already in the system
+ * (attention). The import screen replaced the scanner, so "Voltar pro início" only has to pop it and pick
+ * the first tab.
+ */
+function OutcomeStep({
+  tone,
+  title,
+  description,
+  primary,
+}: {
+  tone: 'success' | 'attention';
+  title: string;
+  description: string;
+  primary: { label: string; onPress: () => void } | null;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      className="flex-1 bg-background"
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
+      <View className="flex-1 items-center justify-center gap-6 px-6">
+        <View
+          className={cn(
+            'size-24 items-center justify-center rounded-full',
+            tone === 'success' ? 'bg-primary/10' : 'bg-attention/15'
+          )}
+          accessibilityElementsHidden>
+          <Icon
+            as={tone === 'success' ? CheckIcon : ReceiptTextIcon}
+            size={48}
+            strokeWidth={2.25}
+            className={tone === 'success' ? 'text-primary' : 'text-attention'}
+          />
+        </View>
+        <View className="items-center gap-2">
+          <Text
+            className="text-center font-sans-bold text-2xl tracking-tight text-foreground"
+            accessibilityRole="header">
+            {title}
+          </Text>
+          <Text className="text-center text-base leading-6 text-muted-foreground">
+            {description}
+          </Text>
+        </View>
+      </View>
+      <View className="gap-2 px-5">
+        {primary ? (
+          <Button size="lg" onPress={primary.onPress}>
+            <Text>{primary.label}</Text>
+          </Button>
+        ) : null}
+        <Button size="lg" variant={primary ? 'outline' : 'default'} onPress={goHome}>
+          <Text>Voltar pro início</Text>
         </Button>
       </View>
     </View>

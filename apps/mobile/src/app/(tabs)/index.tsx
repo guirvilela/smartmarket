@@ -18,7 +18,7 @@ import {
 } from '@/features/lists/api';
 import { differenceFromReference, summarizeComparison } from '@/features/lists/comparison';
 import { useHouseholdStores } from '@/features/stores/api';
-import { formatCurrency, titleCase } from '@/lib/format';
+import { formatCurrency, formatDate, titleCase } from '@/lib/format';
 import type { CompareShoppingListRow } from '@/lib/supabase/types';
 import { cn } from '@/lib/utils';
 
@@ -256,6 +256,9 @@ export default function HomeScreen() {
                     {[
                       store.store_city ? titleCase(store.store_city) : null,
                       `${store.priced_products} ${store.priced_products === 1 ? 'produto com preço' : 'produtos com preço'}`,
+                      store.purchases > 0 && store.last_purchase_at
+                        ? `última compra em ${formatDate(store.last_purchase_at)}`
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(' · ')}

@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthSession } from '@/features/auth/auth-session';
 import { redactPersonalData, type NfceQrCode, type Receipt } from '@/features/fiscal';
 import { householdKeys } from '@/features/households/api';
+import { listKeys } from '@/features/lists/api';
+import { storeKeys } from '@/features/stores/api';
 import { requireSupabase } from '@/lib/supabase/client';
 import type {
   ImportInvoiceResult,
@@ -32,7 +34,29 @@ export const purchaseKeys = {
   all: ['purchases'] as const,
   list: (householdId: string) => ['purchases', 'list', householdId] as const,
   detail: (id: string) => ['purchases', 'detail', id] as const,
+  byAccessKey: (accessKey: string) => ['purchases', 'by-access-key', accessKey] as const,
 };
+
+/**
+ * The household's purchase for an access key, when the receipt was already imported. Row Level Security
+ * scopes the lookup to the caller's household, so another family's import is only detected on save
+ * (`INVOICE_ALREADY_IMPORTED`).
+ */
+export function useExistingPurchase(accessKey: string | null) {
+  return useQuery({
+    queryKey: purchaseKeys.byAccessKey(accessKey ?? ''),
+    enabled: accessKey !== null,
+    queryFn: async (): Promise<Pick<InvoiceRow, 'id'> | null> => {
+      const { data, error } = await requireSupabase()
+        .from('invoices')
+        .select('id')
+        .eq('access_key', accessKey!)
+        .maybeSingle();
+      if (error) throw fromPostgrestError(error);
+      return data;
+    },
+  });
+}
 
 export function usePurchases(householdId: string | null, limit = 50) {
   return useQuery({
@@ -155,9 +179,13 @@ export function useImportReceipt() {
       return data as unknown as ImportInvoiceResult;
     },
     onSuccess: (_result, input) => {
+      // A receipt adds prices, so every screen that ranks or prices stores must refetch: home store list
+      // and list comparisons included (the tabs stay mounted and would otherwise keep stale data).
       queryClient.invalidateQueries({ queryKey: purchaseKeys.all });
       queryClient.invalidateQueries({ queryKey: householdKeys.summary(input.householdId) });
       queryClient.invalidateQueries({ queryKey: ['products'] });
+      queryClient.invalidateQueries({ queryKey: storeKeys.all });
+      queryClient.invalidateQueries({ queryKey: listKeys.all });
     },
   });
 }
@@ -176,6 +204,7 @@ export function useDeletePurchase() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: purchaseKeys.all });
       queryClient.invalidateQueries({ queryKey: householdKeys.all });
+      queryClient.invalidateQueries({ queryKey: storeKeys.all });
     },
   });
 }
