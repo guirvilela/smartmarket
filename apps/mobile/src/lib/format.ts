@@ -100,10 +100,17 @@ export function formatCnpj(digits: string): string {
 }
 
 /** Store names come upper-cased from receipts; "MAGLIONI RIBEIRO & CIA LTDA" -> "Maglioni Ribeiro & Cia Ltda". */
+/** Portuguese connectives that stay lower-case inside a title ("Avenida Princesa do Sul"). */
+const LOWER_CASE_WORDS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'com', 'sem', 'para']);
+
 export function titleCase(text: string): string {
   return text
     .toLowerCase()
     .split(/(\s+)/)
-    .map((part) => (/^\s+$/.test(part) ? part : part.charAt(0).toUpperCase() + part.slice(1)))
+    .map((part, index) => {
+      if (/^\s+$/.test(part)) return part;
+      if (index > 0 && LOWER_CASE_WORDS.has(part)) return part;
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    })
     .join('');
 }

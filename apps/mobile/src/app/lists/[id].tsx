@@ -19,7 +19,9 @@ import {
   useShoppingList,
   useToggleListItem,
 } from '@/features/lists/api';
+import { coverageLabel } from '@/features/lists/comparison';
 import { SuggestionChips } from '@/features/lists/suggestion-chips';
+import { presentStoreName } from '@/features/stores/naming';
 import { useProductSearch } from '@/features/products/api';
 import { formatQuantity, titleCase } from '@/lib/format';
 import type { ProductRow } from '@/lib/supabase/types';
@@ -207,18 +209,14 @@ export default function ShoppingListScreen() {
                 {comparison.data.map((row) => (
                   <ListRow
                     key={row.store_id}
-                    label={titleCase(row.store_name)}
+                    label={presentStoreName(row.store_name)}
+                    detail={coverageLabel(row.covered_items, row.total_items)}
                     right={<Price value={row.estimated_total ?? 0} size="sm" />}>
-                    <View className="flex-row items-center gap-2 pt-1">
-                      <Text className="text-sm text-muted-foreground">
-                        {row.covered_items} de {row.total_items} itens
-                      </Text>
-                      {row.missing_items > 0 ? (
-                        <Badge tone="attention">{`faltam ${row.missing_items}`}</Badge>
-                      ) : (
+                    {row.missing_items === 0 ? (
+                      <View className="pt-1">
                         <Badge tone="primary">lista completa</Badge>
-                      )}
-                    </View>
+                      </View>
+                    ) : null}
                   </ListRow>
                 ))}
               </ListGroup>

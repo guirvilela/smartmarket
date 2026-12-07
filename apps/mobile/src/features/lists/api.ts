@@ -106,6 +106,79 @@ export function useAddListItem(listId: string) {
   });
 }
 
+/**
+ * Adds a product to whichever list the caller picks (the store screen offers a list picker). If the
+ * product is already there, its quantity grows instead of creating a duplicate row.
+ */
+export function useAddProductToList() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      listId: string;
+      productId: string;
+      description: string;
+      quantity?: number;
+      unit?: string | null;
+      /** Existing row for this product in the list, when known; its quantity is incremented. */
+      existing?: Pick<ShoppingListItemRow, 'id' | 'quantity'> | null;
+    }) => {
+      const client = requireSupabase();
+      const quantity = input.quantity ?? 1;
+      if (input.existing) {
+        const { error } = await client
+          .from('shopping_list_items')
+          .update({ quantity: input.existing.quantity + quantity })
+          .eq('id', input.existing.id);
+        if (error) throw fromPostgrestError(error);
+        return;
+      }
+      const { error } = await client.from('shopping_list_items').insert({
+        list_id: input.listId,
+        description: input.description.trim(),
+        product_id: input.productId,
+        quantity,
+        unit: input.unit ?? null,
+      });
+      if (error) throw fromPostgrestError(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: listKeys.all }),
+  });
+}
+
+/** Rows of the household's lists that hold a given product (for "já na lista" hints and increments). */
+export function useListItemsForProduct(productId: string | null) {
+  return useQuery({
+    queryKey: [...listKeys.all, 'product', productId ?? ''],
+    enabled: productId !== null,
+    queryFn: async (): Promise<Pick<ShoppingListItemRow, 'id' | 'list_id' | 'quantity'>[]> => {
+      const { data, error } = await requireSupabase()
+        .from('shopping_list_items')
+        .select('id, list_id, quantity')
+        .eq('product_id', productId!);
+      if (error) throw fromPostgrestError(error);
+      return data;
+    },
+  });
+}
+
+export function useUpdateListItemQuantity(listId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, quantity }: { id: string; quantity: number }) => {
+      if (!(quantity > 0)) throw new Error('A quantidade precisa ser maior que zero.');
+      const { error } = await requireSupabase()
+        .from('shopping_list_items')
+        .update({ quantity })
+        .eq('id', id);
+      if (error) throw fromPostgrestError(error);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: listKeys.detail(listId) });
+      queryClient.invalidateQueries({ queryKey: listKeys.compare(listId) });
+    },
+  });
+}
+
 export function useToggleListItem(listId: string) {
   const queryClient = useQueryClient();
   return useMutation({

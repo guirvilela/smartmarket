@@ -18,7 +18,7 @@ import type {
 import { AppError, fromPostgrestError } from '@/lib/supabase/errors';
 
 export type PurchaseListEntry = InvoiceRow & {
-  stores: Pick<StoreRow, 'id' | 'legal_name' | 'trade_name' | 'city' | 'uf'> | null;
+  stores: Pick<StoreRow, 'id' | 'legal_name' | 'trade_name' | 'display_name' | 'city' | 'uf'> | null;
 };
 
 export type PurchaseItem = InvoiceItemRow & {
@@ -65,7 +65,7 @@ export function usePurchases(householdId: string | null, limit = 50) {
     queryFn: async (): Promise<PurchaseListEntry[]> => {
       const { data, error } = await requireSupabase()
         .from('invoices')
-        .select('*, stores(id, legal_name, trade_name, city, uf)')
+        .select('*, stores(id, legal_name, trade_name, display_name, city, uf)')
         .eq('household_id', householdId!)
         .order('issued_at', { ascending: false })
         .limit(limit)

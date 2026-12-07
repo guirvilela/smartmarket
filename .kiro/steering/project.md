@@ -76,10 +76,15 @@ as células desse painel e qualquer número de 11 dígitos com DV de CPF; detalh
 - Monorepo: `apps/mobile`, `supabase/`, `docs/`. **Sem backend próprio**: a API Java e `infrastructure/`
   foram removidas no pivô para Supabase (ADR-0003); o estado anterior está na tag `java-api-archive`.
 - Backend: Supabase (PostgreSQL 17 gerenciado, Auth, Storage). Migrações em `supabase/migrations`
-  (7 arquivos: extensões e helpers no schema `private`; identidade e famílias; lojas e catálogo; compras e
-  preços; listas; bucket; view de preços por loja com nome/embalagem do produto + `household_stores`).
-  Funções públicas: `import_invoice(jsonb)`, `product_stats`, `household_summary`, `household_stores`,
-  `compare_shopping_list`, `create_household_invite`, `join_household`, `enrich_store`. View
+  (9 arquivos: extensões e helpers no schema `private`; identidade e famílias; lojas e catálogo; compras e
+  preços; listas; bucket; view de preços por loja com nome/embalagem + `household_stores`; sugestões de
+  lista; apelido de supermercado + papel admin). Funções públicas: `import_invoice(jsonb)`, `product_stats`,
+  `household_summary`, `household_stores` (nome exibido + endereço), `compare_shopping_list`,
+  `suggest_list_products`, `rename_store` (só admin), `create_household_invite`, `join_household`,
+  `enrich_store`. **Nome de supermercado** = `coalesce(display_name, trade_name, legal_name)` em todas as
+  funções/views; `display_name` é o apelido definido por um admin (`profiles.role = 'admin'`; o membro só
+  pode alterar `display_name` do próprio perfil, nunca `role`, por privilégio de coluna). No app:
+  `storeDisplayName`/`presentStoreName`/`formatStoreAddress` em `features/stores/naming.ts`. View
   `product_latest_store_prices`. Erros das funções: mensagem pt-BR + código estável em `hint`
   (`INVOICE_ALREADY_IMPORTED`, `INVOICE_TOTAL_MISMATCH`, `HOUSEHOLD_FORBIDDEN`, `INVITE_*`...), convertidos
   em `AppError` pelo app (`src/lib/supabase/errors.ts`).
@@ -98,8 +103,16 @@ as células desse painel e qualquer número de 11 dígitos com DV de CPF; detalh
   atenção `#C98A1B` só em badges; tema escuro. Preço grande em semibold (`<Price>`) é o único elemento
   ousado. Abas: Início · Histórico · Listas · Conta, com botão central "Escanear nota". **Início = comparação da
   lista ativa entre supermercados** (economia potencial; só mercados com a lista completa disputam o "mais
-  barato"; parciais à parte com "faltam N"); tocar no mercado abre `/stores/[id]` com a lista precificada
-  ali e busca para montar a lista na mesma tela. Detalhes em `docs/mobile-design-proposal.md`.
+  barato"; parciais à parte com "Tem X dos N produtos da lista"); tocar no mercado abre `/stores/[id]`.
+  **Tela do supermercado (redesenho de 07/12)**: sem header nativo; botão voltar redondo flutuante
+  (`FloatingBackButton`), cabeçalho com apelido grande, razão social + CNPJ, endereço e "N produtos com
+  preço · atualizado d mmm aaaa"; admins veem "Editar apelido" (sheet → `rename_store`). Lista de produtos
+  = só preços (preço em destaque à direita, "atualizado …" embaixo do nome, "por kg" quando pesado); tocar
+  no produto abre um bottom sheet (`components/sheet.tsx`, Modal com SafeAreaProvider próprio) com
+  "Adicionar à lista ›" (escolhe a lista; se já estiver nela, soma 1) e "Ver histórico de preços". Botão de
+  carrinho flutuante no canto inferior direito com contador; abre painel com a lista escolhida (chips se
+  houver mais de uma), itens com stepper −/+ (0,5 em KG/L; lixeira no mínimo), total neste mercado e
+  "Abrir lista". Nada de seção "lista neste mercado" no topo. Detalhes em `docs/mobile-design-proposal.md`.
 
 ## Projeto Supabase (desenvolvimento)
 
@@ -116,7 +129,7 @@ Concluído e no GitHub:
 - Pivô para Supabase: migrações completas e validadas localmente (PostgreSQL 16 embarcado + shim de
   `auth`/`storage`; cenário com convite, importação idempotente, matching entre lojas, estatísticas,
   comparação de lista, sugestões, RLS, imutabilidade de preços, políticas do bucket). ADR-0003,
-  `docs/supabase-setup.md`. 8 migrações aplicadas no projeto remoto.
+  `docs/supabase-setup.md`. 9 migrações aplicadas no projeto remoto.
 - App: autenticação e-mail/senha (login, cadastro), abas, Início (comparação da lista ativa por supermercado,
   economia potencial, supermercados conhecidos com última compra), Supermercado (lista precificada + montar
   lista), Histórico (gasto do mês, compras e detalhe com itens → produto), Produto (último preço, min/médio/
@@ -139,6 +152,10 @@ Concluído e no GitHub:
   translúcido e o conteúdo fica embaixo dele** → `Screen` usa `contentInsetAdjustmentBehavior="automatic"`
   quando há header (`topInset={false}`); Início não atualizava após importar (faltava invalidar
   `stores`/`lists` no `useImportReceipt`).
+- Supermercado da nota real renomeado para "Supermercado Alvorada" (BrasilAPI devolve `nome_fantasia` vazio
+  para esse CNPJ, então o enriquecimento não resolveria); o único usuário é admin. Início mostra apelido +
+  endereço de cada mercado e a cobertura em texto ("Tem todos os 2 produtos da lista"); a linha de chips
+  com os produtos da lista saiu do Início (foco na comparação).
 - Testes de componente funcionam (`@testing-library/react-native` 14: `render`/`fireEvent` são
   **assíncronos**, sempre `await`); `lucide-react-native` é mockado em `jest.setup.js` (o barrel ESM
   com ~1.600 ícones travava o Jest por minutos).

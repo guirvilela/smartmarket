@@ -403,6 +403,7 @@ export type Database = {
           created_at: string;
           display_name: string;
           id: string;
+          role: string;
           updated_at: string;
         };
         ComputedFields: never;
@@ -410,12 +411,14 @@ export type Database = {
           created_at?: string;
           display_name: string;
           id: string;
+          role?: string;
           updated_at?: string;
         };
         Update: {
           created_at?: string;
           display_name?: string;
           id?: string;
+          role?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -556,6 +559,7 @@ export type Database = {
           city: string | null;
           cnpj: string;
           created_at: string;
+          display_name: string | null;
           enriched_at: string | null;
           id: string;
           legal_name: string;
@@ -573,6 +577,7 @@ export type Database = {
           city?: string | null;
           cnpj: string;
           created_at?: string;
+          display_name?: string | null;
           enriched_at?: string | null;
           id?: string;
           legal_name: string;
@@ -589,6 +594,7 @@ export type Database = {
           city?: string | null;
           cnpj?: string;
           created_at?: string;
+          display_name?: string | null;
           enriched_at?: string | null;
           id?: string;
           legal_name?: string;
@@ -669,12 +675,42 @@ export type Database = {
           store_city: string;
           store_id: string;
           store_name: string;
+          store_neighborhood: string;
+          store_number: string;
+          store_street: string;
+          store_uf: string;
         }[];
       };
       household_summary: { Args: { p_household_id: string }; Returns: Json };
       import_invoice: { Args: { p: Json }; Returns: Json };
       join_household: { Args: { p_code: string }; Returns: string };
       product_stats: { Args: { p_days?: number; p_product_id: string }; Returns: Json };
+      rename_store: {
+        Args: { p_display_name: string; p_store_id: string };
+        Returns: {
+          city: string | null;
+          cnpj: string;
+          created_at: string;
+          display_name: string | null;
+          enriched_at: string | null;
+          id: string;
+          legal_name: string;
+          neighborhood: string | null;
+          number: string | null;
+          postal_code: string | null;
+          source: string;
+          street: string | null;
+          trade_name: string | null;
+          uf: string | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'stores';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       suggest_list_products: {
         Args: { p_limit?: number; p_list_id: string };
         Returns: {

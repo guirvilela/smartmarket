@@ -43,6 +43,19 @@ export function summarizeComparison(rows: readonly CompareShoppingListRow[]): Co
   return { complete, partial, best, reference, savings, savingsPercent };
 }
 
+/**
+ * Plain-language coverage of a store for the list: "Tem todos os 2 produtos da lista",
+ * "Tem 1 dos 3 produtos da lista · faltam 2". Replaces the terse "2 de 2 itens".
+ */
+export function coverageLabel(covered: number, total: number): string {
+  const noun = total === 1 ? 'produto' : 'produtos';
+  if (total > 0 && covered >= total) {
+    return total === 1 ? 'Tem o único produto da lista' : `Tem todos os ${total} ${noun} da lista`;
+  }
+  const missing = Math.max(total - covered, 0);
+  return `Tem ${covered} dos ${total} ${noun} da lista · ${missing === 1 ? 'falta 1' : `faltam ${missing}`}`;
+}
+
 /** Percentage difference of a store against the reference total, negative when cheaper. */
 export function differenceFromReference(
   row: CompareShoppingListRow,

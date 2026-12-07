@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useCurrentHousehold, useHouseholdSummary } from '@/features/households/api';
 import { usePurchases, type PurchaseListEntry } from '@/features/purchases/api';
+import { storeDisplayName } from '@/features/stores/naming';
 import { formatDate, monthName, titleCase } from '@/lib/format';
 
 export default function PurchasesScreen() {
@@ -76,9 +77,7 @@ export default function PurchasesScreen() {
 }
 
 function PurchaseCard({ purchase }: { purchase: PurchaseListEntry }) {
-  const storeName = titleCase(
-    purchase.stores?.trade_name ?? purchase.stores?.legal_name ?? 'Estabelecimento'
-  );
+  const storeName = storeDisplayName(purchase.stores);
   const place = purchase.stores?.city ? ` · ${titleCase(purchase.stores.city)}` : '';
   return (
     <Pressable

@@ -57,11 +57,23 @@ com "R$" e centavos a 50% do tamanho. Uma família só: hierarquia por tamanho e
 Abas inferiores: **Início · Histórico · Listas · Conta**, com o botão **Escanear nota** fixo ao centro,
 elevado sobre a barra. Dentro de uma aba a navegação é em pilha.
 
-**Início é a comparação.** A lista ativa aparece no topo (chips com os produtos; troca de lista quando há
-mais de uma), seguida da economia potencial e do ranking de supermercados com o total da lista em cada um.
-Só mercados com **todos** os itens disputam o "mais barato"; os que não têm algum item ficam em uma seção à
-parte com "faltam N". Tocar em um mercado abre a tela dele: a lista precificada com os preços daquele
-mercado, itens sem preço destacados, e a busca de produtos vistos ali para montar a lista na mesma tela.
+**Início é a comparação.** Troca de lista no topo quando há mais de uma (sem listar os produtos: o foco
+aqui é a comparação; a lista se monta na tela do mercado ou em Listas), seguida da economia potencial e do
+ranking de supermercados com o total da lista em cada um. Só mercados com **todos** os itens disputam o
+"mais barato"; os que não têm algum item ficam em uma seção à parte. A cobertura é dita em texto ("Tem
+todos os 2 produtos da lista", "Tem 1 dos 3 produtos da lista · faltam 2"), nunca como "2 de 2 itens".
+Abaixo, os supermercados conhecidos com apelido e endereço.
+
+**Tela do supermercado: só preços.** Sem header nativo: um botão redondo de voltar flutua no canto, e o
+conteúdo começa com o apelido em destaque (definido por um administrador; "Supermercado Alvorada" em vez
+da razão social da nota), a razão social e o CNPJ em texto pequeno, o endereço e "N produtos com preço ·
+atualizado d mmm aaaa". Cada produto mostra o nome, "atualizado d mmm aaaa" e o preço grande à direita
+("por kg" quando é pesado). Nada de botão "+" na linha: tocar no produto abre um painel inferior com
+"Adicionar à lista ›" (que pede em qual lista, e soma 1 se já estiver nela) e "Ver histórico de preços".
+A lista fica atrás de um botão de carrinho flutuante com contador, no canto inferior direito; ao tocar,
+um painel sobe com a lista escolhida (chips para trocar quando há mais de uma), cada item com −/+
+(lixeira no mínimo) e o total naquele mercado. Produtos já na lista continuam na tabela de preços, com a
+marca "na lista ×N".
 O gasto do mês mora na aba Histórico. Distância e tempo até o mercado (do mockup) entram quando houver
 coordenadas das lojas e permissão de localização; "Ofertas" está fora do MVP por falta de fonte de dados.
 

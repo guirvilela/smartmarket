@@ -1,4 +1,8 @@
-import { differenceFromReference, summarizeComparison } from '@/features/lists/comparison';
+import {
+  coverageLabel,
+  differenceFromReference,
+  summarizeComparison,
+} from '@/features/lists/comparison';
 import type { CompareShoppingListRow } from '@/lib/supabase/types';
 
 function row(
@@ -63,5 +67,14 @@ describe('differenceFromReference', () => {
     expect(differenceFromReference(row('Alvorada', 137.5, 5), reference)).toBe(-15.1);
     expect(differenceFromReference(row('Caro', 170.1, 5), reference)).toBe(5);
     expect(differenceFromReference(row('Alvorada', 137.5, 5), null)).toBeNull();
+  });
+});
+
+describe('coverageLabel', () => {
+  it('spells out full and partial coverage', () => {
+    expect(coverageLabel(2, 2)).toBe('Tem todos os 2 produtos da lista');
+    expect(coverageLabel(1, 1)).toBe('Tem o único produto da lista');
+    expect(coverageLabel(1, 3)).toBe('Tem 1 dos 3 produtos da lista · faltam 2');
+    expect(coverageLabel(2, 3)).toBe('Tem 2 dos 3 produtos da lista · falta 1');
   });
 });

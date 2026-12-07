@@ -8,6 +8,7 @@ import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useDeletePurchase, usePurchase, type PurchaseItem } from '@/features/purchases/api';
+import { formatStoreAddress, storeDisplayName } from '@/features/stores/naming';
 import { formatCnpj, formatDateTime, formatQuantity, titleCase } from '@/lib/format';
 
 export default function PurchaseDetailScreen() {
@@ -36,7 +37,7 @@ export default function PurchaseDetailScreen() {
   }
 
   const store = purchase.data?.stores;
-  const storeName = store ? titleCase(store.trade_name ?? store.legal_name) : 'Compra';
+  const storeName = store ? storeDisplayName(store) : 'Compra';
 
   return (
     <>
@@ -59,15 +60,7 @@ export default function PurchaseDetailScreen() {
               </Text>
               {store ? (
                 <Text className="text-sm text-muted-foreground">
-                  {[
-                    store.street,
-                    store.number,
-                    store.neighborhood,
-                    store.city ? titleCase(store.city) : null,
-                    store.uf,
-                  ]
-                    .filter(Boolean)
-                    .join(', ') || `CNPJ ${formatCnpj(store.cnpj)}`}
+                  {formatStoreAddress(store) ?? `CNPJ ${formatCnpj(store.cnpj)}`}
                 </Text>
               ) : null}
             </View>

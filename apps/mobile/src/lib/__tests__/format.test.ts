@@ -37,5 +37,8 @@ describe('format', () => {
   it('formats CNPJ and title-cases shouting receipt text', () => {
     expect(formatCnpj('21414958002061')).toBe('21.414.958/0020-61');
     expect(titleCase('MAGLIONI RIBEIRO & CIA LTDA')).toBe('Maglioni Ribeiro & Cia Ltda');
+    expect(titleCase('AVENIDA PRINCESA DO SUL')).toBe('Avenida Princesa do Sul');
+    expect(titleCase('OLEO DE SOJA LIZA PET 900ml')).toBe('Oleo de Soja Liza Pet 900ml');
+    expect(titleCase('DE')).toBe('De');
   });
 });

@@ -16,9 +16,14 @@ import {
   useShoppingList,
   useShoppingLists,
 } from '@/features/lists/api';
-import { differenceFromReference, summarizeComparison } from '@/features/lists/comparison';
+import {
+  coverageLabel,
+  differenceFromReference,
+  summarizeComparison,
+} from '@/features/lists/comparison';
+import { formatStoreAddress, presentStoreName } from '@/features/stores/naming';
 import { useHouseholdStores } from '@/features/stores/api';
-import { formatCurrency, formatDate, titleCase } from '@/lib/format';
+import { formatCurrency, formatDate } from '@/lib/format';
 import type { CompareShoppingListRow } from '@/lib/supabase/types';
 import { cn } from '@/lib/utils';
 
@@ -126,10 +131,6 @@ export default function HomeScreen() {
                 ))}
               </ScrollView>
             ) : null}
-            <ListChips
-              names={items.map((item) => titleCase(item.description))}
-              listName={lists.data.find((l) => l.id === activeListId)?.name ?? ''}
-            />
           </View>
 
           {items.length === 0 ? (
@@ -174,15 +175,15 @@ export default function HomeScreen() {
                 </View>
               ) : (
                 <Text className="text-sm text-foreground">
-                  Só {titleCase(summary.best.store_name)} tem a lista completa; sem outro mercado
+                  Só {presentStoreName(summary.best.store_name)} tem a lista completa; sem outro mercado
                   para comparar ainda.
                 </Text>
               )}
               {summary.reference ? (
                 <Text className="text-xs text-muted-foreground">
-                  {titleCase(summary.best.store_name)} (
+                  {presentStoreName(summary.best.store_name)} (
                   {formatCurrency(summary.best.estimated_total)}) contra{' '}
-                  {titleCase(summary.reference.store_name)} (
+                  {presentStoreName(summary.reference.store_name)} (
                   {formatCurrency(summary.reference.estimated_total)}).
                 </Text>
               ) : null}
@@ -250,11 +251,27 @@ export default function HomeScreen() {
                 accessibilityRole="button">
                 <View className="flex-1 gap-0.5">
                   <Text className="font-sans-medium text-foreground">
-                    {titleCase(store.store_name)}
+                    {presentStoreName(store.store_name)}
                   </Text>
-                  <Text className="text-sm text-muted-foreground">
+                  {formatStoreAddress({
+                    street: store.store_street,
+                    number: store.store_number,
+                    neighborhood: store.store_neighborhood,
+                    city: store.store_city,
+                    uf: store.store_uf,
+                  }) ? (
+                    <Text className="text-sm text-muted-foreground">
+                      {formatStoreAddress({
+                        street: store.store_street,
+                        number: store.store_number,
+                        neighborhood: store.store_neighborhood,
+                        city: store.store_city,
+                        uf: store.store_uf,
+                      })}
+                    </Text>
+                  ) : null}
+                  <Text className="text-xs text-muted-foreground">
                     {[
-                      store.store_city ? titleCase(store.store_city) : null,
                       `${store.priced_products} ${store.priced_products === 1 ? 'produto com preço' : 'produtos com preço'}`,
                       store.purchases > 0 && store.last_purchase_at
                         ? `última compra em ${formatDate(store.last_purchase_at)}`
@@ -271,29 +288,6 @@ export default function HomeScreen() {
         </View>
       ) : null}
     </Screen>
-  );
-}
-
-function ListChips({ names, listName }: { names: string[]; listName: string }) {
-  if (names.length === 0) return null;
-  return (
-    <View className="gap-2">
-      <Text className="text-sm text-muted-foreground">
-        {listName} · {names.length} {names.length === 1 ? 'produto' : 'produtos'}
-      </Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerClassName="gap-2">
-        {names.map((name, index) => (
-          <View
-            key={`${name}-${index}`}
-            className="rounded-lg border border-border bg-card px-3 py-2">
-            <Text className="text-sm text-foreground">{name}</Text>
-          </View>
-        ))}
-      </ScrollView>
-    </View>
   );
 }
 
@@ -323,11 +317,10 @@ function StoreCard({
         <View className="flex-1 gap-1">
           {best ? <Badge tone="primary">Mais barato</Badge> : null}
           <Text className="font-sans-semibold text-base text-foreground">
-            {titleCase(row.store_name)}
+            {presentStoreName(row.store_name)}
           </Text>
           <Text className="text-sm text-muted-foreground">
-            {row.covered_items} de {row.total_items} itens
-            {row.missing_items > 0 ? ` · faltam ${row.missing_items}` : ''}
+            {coverageLabel(row.covered_items, row.total_items)}
           </Text>
         </View>
         <View className="items-end gap-1">
@@ -338,13 +331,10 @@ function StoreCard({
                 difference < 0 ? 'primary' : 'destructive'
               }>{`${difference < 0 ? '↓' : '↑'} ${Math.abs(difference).toFixed(1).replace('.', ',')}%`}</Badge>
           ) : null}
-          {row.missing_items > 0 ? (
-            <Badge tone="attention">{`faltam ${row.missing_items}`}</Badge>
-          ) : null}
         </View>
       </View>
       <View className="flex-row items-center justify-end gap-1">
-        <Text className="font-sans-medium text-sm text-primary">Ver preços e montar lista</Text>
+        <Text className="font-sans-medium text-sm text-primary">Ver preços</Text>
         <Icon as={ChevronRightIcon} size={16} className="text-primary" />
       </View>
     </Pressable>

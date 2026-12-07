@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { requireSupabase } from '@/lib/supabase/client';
 import type { Database, ProductLatestStorePriceRow, StoreRow } from '@/lib/supabase/types';
@@ -43,6 +43,36 @@ export function useStorePrices(storeId: string | null, limit = 300) {
         .limit(limit);
       if (error) throw fromPostgrestError(error);
       return data;
+    },
+  });
+}
+
+/**
+ * Sets the display name of a store (blank clears it). The database accepts it from administrators only
+ * (`rename_store`, code STORE_RENAME_FORBIDDEN otherwise). Every surface naming stores is refreshed.
+ */
+export function useRenameStore() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      storeId,
+      displayName,
+    }: {
+      storeId: string;
+      displayName: string;
+    }): Promise<StoreRow> => {
+      const { data, error } = await requireSupabase().rpc('rename_store', {
+        p_store_id: storeId,
+        p_display_name: displayName,
+      });
+      if (error) throw fromPostgrestError(error);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: storeKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['lists'] });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      queryClient.invalidateQueries({ queryKey: ['purchases'] });
     },
   });
 }
