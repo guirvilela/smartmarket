@@ -94,6 +94,18 @@ export function monthName(date: Date = new Date()): string {
   return MONTHS_LONG[date.getMonth()] ?? '';
 }
 
+/** "dez", "jan"... for axis labels; `monthIndex` is 0-based like `Date#getMonth`. */
+export function monthShortName(monthIndex: number): string {
+  return MONTHS_SHORT[((monthIndex % 12) + 12) % 12] ?? '';
+}
+
+/** "R$ 1.235" for tight spaces (chart labels): rounds to whole reais. */
+export function formatCurrencyCompact(value: number): string {
+  const rounded = Math.round(Math.abs(value));
+  const grouped = rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${value < 0 ? '-' : ''}R$ ${grouped}`;
+}
+
 export function formatCnpj(digits: string): string {
   if (!/^\d{14}$/.test(digits)) return digits;
   return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;

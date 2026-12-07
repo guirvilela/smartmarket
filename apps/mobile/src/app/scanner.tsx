@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { FiscalError, importMethods, parseNfceQrCode, portalOf, UF_NAMES } from '@/features/fiscal';
+import { goBackOrHome } from '@/lib/navigation';
 
 export default function ScanScreen() {
   const insets = useSafeAreaInsets();
@@ -61,7 +62,7 @@ export default function ScanScreen() {
             <Button onPress={() => requestPermission()}>
               <Text>Permitir câmera</Text>
             </Button>
-            <Button variant="ghost" onPress={() => router.back()}>
+            <Button variant="ghost" onPress={goBackOrHome}>
               <Text>Agora não</Text>
             </Button>
           </View>
@@ -84,7 +85,7 @@ export default function ScanScreen() {
         <View className="flex-row items-center justify-between px-5">
           <Text className="font-sans-semibold text-lg text-white">Escanear nota</Text>
           <Pressable
-            onPress={() => router.back()}
+            onPress={goBackOrHome}
             accessibilityRole="button"
             accessibilityLabel="Fechar"
             className="size-10 items-center justify-center rounded-full bg-black/50">
@@ -104,7 +105,7 @@ export default function ScanScreen() {
                 <Button size="sm" onPress={scanAgain}>
                   <Text>Ler de novo</Text>
                 </Button>
-                <Button size="sm" variant="ghost" onPress={() => router.back()}>
+                <Button size="sm" variant="ghost" onPress={goBackOrHome}>
                   <Text>Fechar</Text>
                 </Button>
               </View>

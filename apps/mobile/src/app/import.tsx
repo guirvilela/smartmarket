@@ -38,6 +38,7 @@ import {
 } from '@/features/purchases/receipt-capture';
 import { formatCnpj, formatCurrency, formatDateTime, formatQuantity, titleCase } from '@/lib/format';
 import { toAppError } from '@/lib/supabase/errors';
+import { goBackOrHome, goHome } from '@/lib/navigation';
 import { THEME } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
@@ -51,12 +52,6 @@ type Step =
   /** The receipt is already in the system; `invoiceId` is known only when it belongs to this household. */
   | { kind: 'duplicate'; invoiceId: string | null }
   | { kind: 'error'; error: unknown };
-
-/** Back to the Início tab: pop everything above the tabs, then select the first tab. */
-function goHome() {
-  router.dismissAll();
-  router.navigate('/');
-}
 
 function openPurchase(invoiceId: string, imported: 'new' | 'existing') {
   router.replace({ pathname: '/purchases/[id]', params: { id: invoiceId, imported } });
@@ -83,7 +78,7 @@ export default function ImportScreen() {
             )
           }
         />
-        <Button variant="outline" className="self-start" onPress={() => router.back()}>
+        <Button variant="outline" className="self-start" onPress={goBackOrHome}>
           <Text>Voltar</Text>
         </Button>
       </Screen>
@@ -216,7 +211,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
         error={importReceipt.error}
         onSave={() => save(step.receipt, step.html)}
         // Leaving the screen discards the captured receipt; nothing is persisted until "Salvar compra".
-        onCancel={() => router.back()}
+        onCancel={goBackOrHome}
       />
     );
   }
@@ -247,7 +242,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
           <Text className="font-sans-bold text-2xl tracking-tight text-foreground">{headline}</Text>
         </View>
         <Pressable
-          onPress={() => router.back()}
+          onPress={goBackOrHome}
           accessibilityRole="button"
           accessibilityLabel="Fechar"
           className="size-10 items-center justify-center rounded-full bg-secondary">
@@ -263,7 +258,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
               <Button size="sm" onPress={() => setStep({ kind: 'portal' })}>
                 <Text>Tentar de novo</Text>
               </Button>
-              <Button size="sm" variant="ghost" onPress={() => router.back()}>
+              <Button size="sm" variant="ghost" onPress={goBackOrHome}>
                 <Text>Cancelar</Text>
               </Button>
             </View>

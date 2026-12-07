@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
 import { ChevronLeftIcon } from 'lucide-react-native';
 import { Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
+import { goBackOrHome } from '@/lib/navigation';
 
 /** Clearance a hero header needs above its first line so the button never overlaps it. */
 export const FLOATING_BACK_CLEARANCE = 48;
@@ -17,7 +17,7 @@ export function FloatingBackButton({ label = 'Voltar' }: { label?: string }) {
   const insets = useSafeAreaInsets();
   return (
     <Pressable
-      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      onPress={goBackOrHome}
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={8}

@@ -156,6 +156,11 @@ Concluído e no GitHub:
   para esse CNPJ, então o enriquecimento não resolveria); o único usuário é admin. Início mostra apelido +
   endereço de cada mercado e a cobertura em texto ("Tem todos os 2 produtos da lista"); a linha de chips
   com os produtos da lista saiu do Início (foco na comparação).
+- Histórico tem os gráficos pedidos: "Gastos por mês" (barras dos últimos 6 meses, `components/bar-chart.tsx`
+  feito só com Views) e "Por supermercado" (barras de proporção), ambos calculados no app a partir das
+  compras carregadas (`features/purchases/spending.ts`, testado). Não dependem do papel admin.
+- Toda saída de tela usa `goBackOrHome`/`goHome` (`lib/navigation.ts`): quando não há histórico (deep
+  link, reload em desenvolvimento) vai para o Início em vez de disparar "GO_BACK was not handled".
 - Testes de componente funcionam (`@testing-library/react-native` 14: `render`/`fireEvent` são
   **assíncronos**, sempre `await`); `lucide-react-native` é mockado em `jest.setup.js` (o barrel ESM
   com ~1.600 ícones travava o Jest por minutos).
@@ -177,8 +182,6 @@ existente: `rm` antes de `cp`).
 
 - Tratar casos do portal (sessão expirada, nota não encontrada, nota cancelada) e confirmar o leiaute com
   notas de outros emitentes de MG (só um supermercado foi visto até agora).
-- Histórico: gráfico de gastos por mês (barras, últimos 6 meses) e por supermercado; pedido pelo Guilherme,
-  fora do MVP original. Dados já existem em `invoices` (`issued_at`, `total_amount`, `store_id`).
 - Enriquecimento de lojas via BrasilAPI no app (`enrich_store`), com allowlist e timeout.
 - Importação por XML (parser TS com os mesmos cuidados do Java removido: sem DTD/entidades; verificar
   `cStat` de autorização) e cadastro manual sem preço.
