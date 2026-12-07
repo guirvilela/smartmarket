@@ -675,6 +675,17 @@ export type Database = {
       import_invoice: { Args: { p: Json }; Returns: Json };
       join_household: { Args: { p_code: string }; Returns: string };
       product_stats: { Args: { p_days?: number; p_product_id: string }; Returns: Json };
+      suggest_list_products: {
+        Args: { p_limit?: number; p_list_id: string };
+        Returns: {
+          in_other_lists: number;
+          last_seen_at: string;
+          product_id: string;
+          product_name: string;
+          purchases: number;
+          unit: string;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;

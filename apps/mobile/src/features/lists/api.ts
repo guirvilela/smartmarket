@@ -4,6 +4,7 @@ import { useAuthSession } from '@/features/auth/auth-session';
 import { requireSupabase } from '@/lib/supabase/client';
 import type {
   CompareShoppingListRow,
+  ListSuggestionRow,
   ShoppingListItemRow,
   ShoppingListRow,
 } from '@/lib/supabase/types';
@@ -14,6 +15,7 @@ export const listKeys = {
   byHousehold: (householdId: string) => ['lists', 'household', householdId] as const,
   detail: (listId: string) => ['lists', 'detail', listId] as const,
   compare: (listId: string) => ['lists', 'compare', listId] as const,
+  suggestions: (listId: string) => ['lists', 'suggestions', listId] as const,
 };
 
 export type ShoppingListWithCount = ShoppingListRow & { shopping_list_items: { count: number }[] };
@@ -98,6 +100,7 @@ export function useAddListItem(listId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: listKeys.detail(listId) });
       queryClient.invalidateQueries({ queryKey: listKeys.compare(listId) });
+      queryClient.invalidateQueries({ queryKey: listKeys.suggestions(listId) });
       queryClient.invalidateQueries({ queryKey: listKeys.all });
     },
   });
@@ -127,7 +130,27 @@ export function useRemoveListItem(listId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: listKeys.detail(listId) });
       queryClient.invalidateQueries({ queryKey: listKeys.compare(listId) });
+      queryClient.invalidateQueries({ queryKey: listKeys.suggestions(listId) });
       queryClient.invalidateQueries({ queryKey: listKeys.all });
+    },
+  });
+}
+
+/**
+ * Products to offer as one-tap additions: what the household keeps in its other lists and what it has
+ * bought, minus what this list already has. Ranked by the database (`suggest_list_products`).
+ */
+export function useListSuggestions(listId: string | null, limit = 12) {
+  return useQuery({
+    queryKey: [...listKeys.suggestions(listId ?? ''), limit],
+    enabled: listId !== null,
+    queryFn: async (): Promise<ListSuggestionRow[]> => {
+      const { data, error } = await requireSupabase().rpc('suggest_list_products', {
+        p_list_id: listId!,
+        p_limit: limit,
+      });
+      if (error) throw fromPostgrestError(error);
+      return data as ListSuggestionRow[];
     },
   });
 }

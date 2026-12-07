@@ -51,5 +51,10 @@ export interface ImportInvoiceResult {
 
 export type CompareShoppingListRow =
   PublicSchema['Functions']['compare_shopping_list']['Returns'][number];
+/** `unit` is nullable in practice: list items may carry no unit and the generator cannot tell. */
+export type ListSuggestionRow = Omit<
+  PublicSchema['Functions']['suggest_list_products']['Returns'][number],
+  'unit'
+> & { unit: string | null };
 
 export type { Database, Json };

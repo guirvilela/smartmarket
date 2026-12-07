@@ -14,10 +14,12 @@ import { Text } from '@/components/ui/text';
 import {
   useAddListItem,
   useCompareShoppingList,
+  useListSuggestions,
   useRemoveListItem,
   useShoppingList,
   useToggleListItem,
 } from '@/features/lists/api';
+import { SuggestionChips } from '@/features/lists/suggestion-chips';
 import { useProductSearch } from '@/features/products/api';
 import { formatQuantity, titleCase } from '@/lib/format';
 import type { ProductRow } from '@/lib/supabase/types';
@@ -37,6 +39,14 @@ export default function ShoppingListScreen() {
   const [quantity, setQuantity] = React.useState('1');
   const [selected, setSelected] = React.useState<ProductRow | null>(null);
   const search = useProductSearch(selected ? '' : term);
+  const suggestions = useListSuggestions(id ?? null);
+
+  const items = React.useMemo(() => list.data?.shopping_list_items ?? [], [list.data]);
+  const linked = items.filter((item) => item.product_id !== null).length;
+  const productIdsInList = React.useMemo(
+    () => new Set(items.map((item) => item.product_id).filter((v): v is string => v !== null)),
+    [items]
+  );
 
   async function add() {
     const description = selected ? selected.name : term.trim();
@@ -52,8 +62,7 @@ export default function ShoppingListScreen() {
     setSelected(null);
   }
 
-  const items = list.data?.shopping_list_items ?? [];
-  const linked = items.filter((item) => item.product_id !== null).length;
+  const typing = selected !== null || term.trim().length > 0;
 
   return (
     <>
@@ -112,6 +121,20 @@ export default function ShoppingListScreen() {
             </Button>
           </View>
           {addItem.error ? <ErrorNote error={addItem.error} /> : null}
+          {!typing && suggestions.data ? (
+            <SuggestionChips
+              suggestions={suggestions.data}
+              excludeIds={productIdsInList}
+              onAdd={(suggestion) =>
+                addItem.mutateAsync({
+                  description: suggestion.product_name,
+                  productId: suggestion.product_id,
+                  quantity: 1,
+                  unit: suggestion.unit,
+                })
+              }
+            />
+          ) : null}
         </View>
 
         {list.data && items.length === 0 ? (

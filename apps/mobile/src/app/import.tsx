@@ -150,7 +150,8 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
         saving={importReceipt.isPending}
         error={importReceipt.error}
         onSave={() => save(step.receipt, step.html)}
-        onBack={() => setStep({ kind: 'portal' })}
+        // Leaving the screen discards the captured receipt; nothing is persisted until "Salvar compra".
+        onCancel={() => router.back()}
       />
     );
   }
@@ -277,13 +278,13 @@ function ReviewStep({
   saving,
   error,
   onSave,
-  onBack,
+  onCancel,
 }: {
   receipt: Receipt;
   saving: boolean;
   error: unknown;
   onSave: () => void;
-  onBack: () => void;
+  onCancel: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const storeName = receipt.store.legalName
@@ -292,17 +293,29 @@ function ReviewStep({
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <ScrollView contentContainerClassName="gap-5 px-5 pb-6 pt-4">
-        <View className="gap-1">
-          <Text className="text-sm text-muted-foreground">Confira antes de salvar</Text>
-          <Text className="font-sans-bold text-2xl tracking-tight text-foreground">
-            {storeName}
-          </Text>
-          <Text className="text-sm text-muted-foreground">
-            {receipt.issuedAt ? formatDateTime(receipt.issuedAt) : 'Data de emissão não encontrada'}
-            {receipt.store.city
-              ? ` · ${titleCase(receipt.store.city)}${receipt.store.uf ? `-${receipt.store.uf}` : ''}`
-              : ''}
-          </Text>
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1 gap-1">
+            <Text className="text-sm text-muted-foreground">Confira antes de salvar</Text>
+            <Text className="font-sans-bold text-2xl tracking-tight text-foreground">
+              {storeName}
+            </Text>
+            <Text className="text-sm text-muted-foreground">
+              {receipt.issuedAt
+                ? formatDateTime(receipt.issuedAt)
+                : 'Data de emissão não encontrada'}
+              {receipt.store.city
+                ? ` · ${titleCase(receipt.store.city)}${receipt.store.uf ? `-${receipt.store.uf}` : ''}`
+                : ''}
+            </Text>
+          </View>
+          <Pressable
+            onPress={onCancel}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel="Cancelar importação"
+            className="size-10 items-center justify-center rounded-full bg-secondary">
+            <Icon as={XIcon} size={20} className="text-foreground" />
+          </Pressable>
         </View>
 
         <View className="flex-row items-end justify-between rounded-xl border border-border bg-card p-4">
@@ -354,8 +367,8 @@ function ReviewStep({
       <View
         className="flex-row gap-2 border-t border-border px-5 py-3"
         style={{ paddingBottom: insets.bottom + 12 }}>
-        <Button variant="ghost" onPress={onBack} disabled={saving}>
-          <Text>Voltar</Text>
+        <Button variant="ghost" size="lg" onPress={onCancel} disabled={saving}>
+          <Text>Cancelar</Text>
         </Button>
         <Button className="flex-1" size="lg" onPress={onSave} disabled={saving}>
           <Text>{saving ? 'Salvando…' : 'Salvar compra'}</Text>

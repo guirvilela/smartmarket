@@ -11,6 +11,7 @@ const transformPattern = expoTransformPattern.replace(
 const {
   '^.+\\.(bmp|gif|jpg|jpeg|png|psd|svg|webp|xml|m4v|mov|mp4|mpeg|mpg|webm|aac|aiff|caf|m4a|mp3|wav|html|pdf|yaml|yml|otf|ttf|zip|heic|avif|db)$':
     assetTransform,
+  '\\.[jt]sx?$': scriptTransform,
   ...otherTransforms
 } = expoPreset.transform;
 
@@ -25,6 +26,8 @@ module.exports = {
   transformIgnorePatterns: [transformPattern, ...otherPatterns],
   transform: {
     ...otherTransforms,
+    // Also covers the .mjs builds that the "react-native" export condition selects (lucide-react-native).
+    '\\.m?[jt]sx?$': scriptTransform,
     '\\.html$': '<rootDir>/jest.html-transform.js',
     '^.+\\.(bmp|gif|jpg|jpeg|png|psd|svg|webp|xml|m4v|mov|mp4|mpeg|mpg|webm|aac|aiff|caf|m4a|mp3|wav|pdf|yaml|yml|otf|ttf|zip|heic|avif|db)$':
       assetTransform,
