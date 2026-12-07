@@ -8,13 +8,19 @@ import {
 } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
 import { THEME } from '@/lib/theme';
 
+const TAB_BAR_CONTENT_HEIGHT = 58;
+
 export default function TabsLayout() {
   const { colorScheme } = useColorScheme();
+  const insets = useSafeAreaInsets();
   const theme = THEME[colorScheme ?? 'light'];
+  // The bar must grow by the bottom inset (iPhone home indicator); a fixed height would clip the labels.
+  const bottomInset = Math.max(insets.bottom, 8);
   return (
     <Tabs
       screenOptions={{
@@ -24,10 +30,13 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: theme.card,
           borderTopColor: theme.border,
-          height: 64,
+          height: TAB_BAR_CONTENT_HEIGHT + bottomInset,
           paddingTop: 6,
+          paddingBottom: bottomInset,
         },
-        tabBarLabelStyle: { fontFamily: 'Manrope_500Medium', fontSize: 12, marginBottom: 6 },
+        tabBarItemStyle: { paddingVertical: 2 },
+        tabBarLabelStyle: { fontFamily: 'Manrope_500Medium', fontSize: 11 },
+        tabBarLabelPosition: 'below-icon',
       }}>
       <Tabs.Screen
         name="index"
@@ -78,14 +87,14 @@ export default function TabsLayout() {
   );
 }
 
-/** Raised primary action in the middle of the tab bar. */
+/** Raised primary action in the middle of the tab bar; opens the scanner modal. */
 function ScanTabButton() {
   return (
     <View className="flex-1 items-center">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Escanear nota"
-        onPress={() => router.push('/scan')}
+        onPress={() => router.push('/scanner')}
         className="-mt-6 size-16 items-center justify-center rounded-full bg-primary active:bg-primary/90"
         style={{
           shadowColor: '#000',

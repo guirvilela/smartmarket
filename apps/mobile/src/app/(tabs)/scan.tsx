@@ -1,6 +1,9 @@
 import { Redirect } from 'expo-router';
 
-/** Placeholder route behind the central tab button; the real scanner is the /scan modal. */
+/**
+ * Placeholder behind the central tab button. The tab press is intercepted in the layout, so this only
+ * renders when the route is reached directly; it forwards to the scanner modal.
+ */
 export default function ScanTabRoute() {
-  return <Redirect href="/scan" />;
+  return <Redirect href="/scanner" />;
 }

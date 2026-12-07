@@ -221,7 +221,7 @@ export default function HomeScreen() {
               title="Ainda sem preços para esta lista."
               description="Os preços vêm das notas escaneadas. Escaneie suas compras; cada nota alimenta a comparação para toda a comunidade."
               action={
-                <Button onPress={() => router.push('/scan')}>
+                <Button onPress={() => router.push('/scanner')}>
                   <Text>Escanear nota</Text>
                 </Button>
               }

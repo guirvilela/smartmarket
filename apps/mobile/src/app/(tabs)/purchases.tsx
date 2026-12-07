@@ -63,7 +63,7 @@ export default function PurchasesScreen() {
               title="Nenhuma compra ainda."
               description="Escaneie o QR Code do cupom fiscal para registrar a primeira."
               action={
-                <Button onPress={() => router.push('/scan')}>
+                <Button onPress={() => router.push('/scanner')}>
                   <Text>Escanear nota</Text>
                 </Button>
               }
