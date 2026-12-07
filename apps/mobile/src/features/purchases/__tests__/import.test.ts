@@ -66,6 +66,7 @@ describe('WebView capture messages', () => {
       challenge: true,
       token: false,
       submitted: false,
+      styled: false,
     });
     expect(parseWebViewMessage(JSON.stringify({ type: 'receipt-html', html: 42 }))).toBeNull();
     expect(parseWebViewMessage('not json')).toBeNull();
@@ -76,6 +77,7 @@ describe('WebView capture messages', () => {
     expect(RECEIPT_CAPTURE_SCRIPT).toContain("document.querySelector('#myTable')");
     expect(RECEIPT_CAPTURE_SCRIPT).toContain('cf-turnstile-response');
     expect(RECEIPT_CAPTURE_SCRIPT).toContain('button && challengeToken()');
+    expect(RECEIPT_CAPTURE_SCRIPT).toContain('__smartComprasFullPage');
     expect(RECEIPT_CAPTURE_SCRIPT.trim().endsWith('true;')).toBe(true);
   });
 
@@ -85,6 +87,7 @@ describe('WebView capture messages', () => {
       challenge: true,
       token: false,
       submitted: false,
+      styled: true,
     };
     expect(portalPhase(null, 0)).toBe('loading');
     expect(portalPhase(challenge, CHALLENGE_PATIENCE_MS - 1)).toBe('loading');

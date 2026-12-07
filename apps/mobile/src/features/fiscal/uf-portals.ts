@@ -153,9 +153,29 @@ export function importMethods(portal: UfPortal): ImportMethod[] {
     : ['XML_UPLOAD', 'MANUAL'];
 }
 
-/** Whether the WebView may load `url` while importing a document of this UF. */
-export function isAllowedNavigation(portal: UfPortal, url: string): boolean {
+/**
+ * Schemes the WebView must accept so Turnstile can build its internal frames (Cloudflare lists
+ * about:blank and about:srcdoc as requirements; blob: and data: appear in the same flow). Passed to
+ * react-native-webview's originWhitelist, which otherwise cancels them and hands the URL to the system
+ * browser, leaving the challenge stuck at "Verifying…".
+ */
+export const WEBVIEW_ORIGIN_WHITELIST: readonly string[] = [
+  'https://*',
+  'http://*',
+  'about:*',
+  'blob:*',
+  'data:*',
+];
+
+/**
+ * Whether the WebView may load `url` while importing a document of this UF.
+ *
+ * The top frame may only show the UF portal (or the challenge provider); sub-frames may additionally
+ * use the internal schemes the challenge needs. Any other host, in any frame, is refused.
+ */
+export function isAllowedNavigation(portal: UfPortal, url: string, isTopFrame = true): boolean {
   if (url === 'about:blank' || url.startsWith('about:srcdoc')) return true;
+  if (!isTopFrame && /^(about|blob|data):/i.test(url)) return true;
   if (!/^https?:\/\//i.test(url)) return false;
   const host = hostOf(url);
   if (!host) return false;

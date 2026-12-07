@@ -69,6 +69,17 @@ describe('UF portals', () => {
 
   it('allows WebView navigation only to the UF portal and the challenge provider', () => {
     const mg = portalOf('MG');
+    // Turnstile builds sandboxed frames with internal schemes; they are allowed in sub-frames only.
+    expect(isAllowedNavigation(mg, 'about:srcdoc', false)).toBe(true);
+    expect(isAllowedNavigation(mg, 'blob:https://challenges.cloudflare.com/3f2a', false)).toBe(
+      true
+    );
+    expect(isAllowedNavigation(mg, 'data:text/html,<p>x</p>', false)).toBe(true);
+    expect(isAllowedNavigation(mg, 'blob:https://challenges.cloudflare.com/3f2a', true)).toBe(
+      false
+    );
+    expect(isAllowedNavigation(mg, 'data:text/html,<p>x</p>', true)).toBe(false);
+    expect(isAllowedNavigation(mg, 'https://evil.example/?p=x', false)).toBe(false);
     expect(
       isAllowedNavigation(
         mg,

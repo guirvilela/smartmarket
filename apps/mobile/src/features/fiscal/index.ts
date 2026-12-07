@@ -20,5 +20,6 @@ export {
   knownHosts,
   portalOf,
   recognizesHost,
+  WEBVIEW_ORIGIN_WHITELIST,
 } from './uf-portals';
 export type { ImportMethod, UfPortal } from './uf-portals';

@@ -19,13 +19,17 @@ import {
   parseMgReceiptHtml,
   parseNfceQrCode,
   portalOf,
+  UF_NAMES,
+  WEBVIEW_ORIGIN_WHITELIST,
   type NfceQrCode,
   type Receipt,
 } from '@/features/fiscal';
 import { useCurrentHousehold } from '@/features/households/api';
 import { useImportReceipt } from '@/features/purchases/api';
 import {
+  FULL_PAGE_SCRIPT,
   parseWebViewMessage,
+  PORTAL_FRAME_HEIGHT,
   portalPhase,
   RECEIPT_CAPTURE_MESSAGE,
   RECEIPT_CAPTURE_NOW_SCRIPT,
@@ -34,6 +38,9 @@ import {
 } from '@/features/purchases/receipt-capture';
 import { formatCnpj, formatDateTime, formatQuantity, titleCase } from '@/lib/format';
 import { THEME } from '@/lib/theme';
+
+/** react-native-webview adds the frame flag to the navigation event but does not export the type. */
+type LoadRequest = WebViewNavigation & { isTopFrame?: boolean };
 
 type Step =
   | { kind: 'portal' }
@@ -80,6 +87,8 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
   const [pageState, setPageState] = React.useState<PageStateMessage | null>(null);
   const [elapsedMs, setElapsedMs] = React.useState(0);
   const [blockedHost, setBlockedHost] = React.useState<string | null>(null);
+  const [pageLoading, setPageLoading] = React.useState(true);
+  const [fullPage, setFullPage] = React.useState(false);
 
   React.useEffect(() => {
     const startedAt = Date.now();
@@ -146,88 +155,119 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
     );
   }
 
+  const headline =
+    phase === 'needs-person'
+      ? 'Confirme que é você'
+      : phase === 'reading'
+        ? 'Abrindo a nota…'
+        : 'Verificando sua nota…';
+  const explanation =
+    phase === 'needs-person'
+      ? 'A SEFAZ pediu uma confirmação rápida. Marque a caixa acima e, se o botão aparecer, toque em Visualizar.'
+      : phase === 'reading'
+        ? 'Verificação concluída. Os itens estão sendo lidos; isso leva alguns segundos.'
+        : 'A nota fica no portal da SEFAZ de ' +
+          UF_NAMES[qrCode.accessKey.uf] +
+          '. Estamos buscando os itens para você; normalmente não é preciso fazer nada.';
+  const showOverlay = pageLoading || (!fullPage && !(pageState?.styled || pageState?.challenge));
+
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-        <View className="flex-1 gap-0.5">
-          <Text className="font-sans-semibold text-base text-foreground">
-            {phase === 'needs-person'
-              ? 'O portal pediu uma verificação'
-              : 'Lendo a nota no portal da SEFAZ'}
+      <View className="flex-row items-start justify-between gap-3 px-5 pb-2 pt-3">
+        <View className="flex-1 gap-1">
+          <Text className="text-sm text-muted-foreground">
+            Nota de {UF_NAMES[qrCode.accessKey.uf]}
           </Text>
-          <Text className="text-xs text-muted-foreground" numberOfLines={2}>
-            {phase === 'needs-person'
-              ? 'Marque a caixa da Cloudflare e toque em "Visualizar". Esse passo é do portal, não do app.'
-              : phase === 'reading'
-                ? 'Verificação concluída. Abrindo a nota e lendo os itens…'
-                : 'Isso leva alguns segundos. A nota fica no portal da SEFAZ ' +
-                  qrCode.accessKey.uf +
-                  '.'}
-          </Text>
+          <Text className="font-sans-bold text-2xl tracking-tight text-foreground">{headline}</Text>
         </View>
         <Pressable
           onPress={() => router.back()}
           accessibilityRole="button"
           accessibilityLabel="Fechar"
-          className="size-10 items-center justify-center rounded-full">
-          <Icon as={XIcon} size={22} className="text-foreground" />
+          className="size-10 items-center justify-center rounded-full bg-secondary">
+          <Icon as={XIcon} size={20} className="text-foreground" />
         </Pressable>
       </View>
 
-      {step.kind === 'error' ? (
-        <View className="gap-3 p-4">
-          <ErrorNote error={step.error} />
-          <View className="flex-row gap-2">
-            <Button size="sm" onPress={() => setStep({ kind: 'portal' })}>
-              <Text>Tentar de novo</Text>
-            </Button>
-            <Button size="sm" variant="ghost" onPress={() => router.back()}>
-              <Text>Cancelar</Text>
-            </Button>
+      <ScrollView contentContainerClassName="gap-4 px-5 pb-6" keyboardShouldPersistTaps="handled">
+        {step.kind === 'error' ? (
+          <View className="gap-3">
+            <ErrorNote error={step.error} />
+            <View className="flex-row gap-2">
+              <Button size="sm" onPress={() => setStep({ kind: 'portal' })}>
+                <Text>Tentar de novo</Text>
+              </Button>
+              <Button size="sm" variant="ghost" onPress={() => router.back()}>
+                <Text>Cancelar</Text>
+              </Button>
+            </View>
           </View>
+        ) : null}
+
+        <View
+          className="overflow-hidden rounded-xl border border-border bg-white"
+          style={{ height: fullPage ? 560 : PORTAL_FRAME_HEIGHT }}>
+          <WebView
+            key={fullPage ? 'full' : 'framed'}
+            ref={webViewRef}
+            source={{ uri: url }}
+            style={{ flex: 1, backgroundColor: '#ffffff' }}
+            originWhitelist={[...WEBVIEW_ORIGIN_WHITELIST]}
+            onShouldStartLoadWithRequest={(request: LoadRequest) => {
+              const allowed = isAllowedNavigation(
+                portal,
+                request.url,
+                request.isTopFrame !== false
+              );
+              if (!allowed) {
+                setBlockedHost(request.url.replace(/^[a-z]+:\/\/([^/]+).*$/i, '$1'));
+              }
+              return allowed;
+            }}
+            injectedJavaScriptBeforeContentLoaded={fullPage ? FULL_PAGE_SCRIPT : undefined}
+            injectedJavaScript={RECEIPT_CAPTURE_SCRIPT}
+            onMessage={handleMessage}
+            onLoadStart={() => setPageLoading(true)}
+            onLoadEnd={() => setPageLoading(false)}
+            javaScriptEnabled
+            domStorageEnabled
+            sharedCookiesEnabled
+            thirdPartyCookiesEnabled
+            setSupportMultipleWindows={false}
+            allowsBackForwardNavigationGestures={false}
+            scrollEnabled={fullPage}
+            showsVerticalScrollIndicator={fullPage}
+          />
+          {showOverlay ? (
+            <View className="absolute inset-0 items-center justify-center gap-3 bg-white">
+              <ActivityIndicator color={THEME.light.primary} />
+              <Text className="text-sm text-muted-foreground">
+                {pageLoading ? 'Conectando ao portal…' : 'Preparando a verificação…'}
+              </Text>
+            </View>
+          ) : null}
         </View>
-      ) : null}
 
-      <WebView
-        ref={webViewRef}
-        source={{ uri: url }}
-        style={{ flex: 1, backgroundColor: 'transparent' }}
-        originWhitelist={['https://*', 'http://*']}
-        onShouldStartLoadWithRequest={(request: WebViewNavigation) => {
-          const allowed = isAllowedNavigation(portal, request.url);
-          if (!allowed) {
-            setBlockedHost(request.url.replace(/^[a-z]+:\/\/([^/]+).*$/i, '$1'));
-          }
-          return allowed;
-        }}
-        injectedJavaScript={RECEIPT_CAPTURE_SCRIPT}
-        onMessage={handleMessage}
-        javaScriptEnabled
-        domStorageEnabled
-        setSupportMultipleWindows={false}
-        allowsBackForwardNavigationGestures={false}
-        startInLoadingState
-        renderLoading={() => (
-          <View className="absolute inset-0 items-center justify-center bg-background">
-            <ActivityIndicator color={THEME.light.primary} />
-          </View>
-        )}
-      />
+        <Text className="text-sm text-muted-foreground">{explanation}</Text>
 
-      <View
-        className="gap-2 border-t border-border px-4 py-3"
-        style={{ paddingBottom: insets.bottom + 12 }}>
         {blockedHost ? (
           <Text className="text-xs text-muted-foreground">
             Navegação para {blockedHost} bloqueada: o app só abre o portal oficial da SEFAZ.
           </Text>
         ) : null}
-        <Button
-          variant="outline"
-          onPress={() => webViewRef.current?.injectJavaScript(RECEIPT_CAPTURE_NOW_SCRIPT)}>
-          <Text>Já estou vendo a nota</Text>
-        </Button>
-      </View>
+
+        <View className="flex-row flex-wrap gap-2 pt-2">
+          <Button variant="outline" size="sm" onPress={() => setFullPage((value) => !value)}>
+            <Text>{fullPage ? 'Voltar ao modo simples' : 'Mostrar o portal completo'}</Text>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onPress={() => webViewRef.current?.injectJavaScript(RECEIPT_CAPTURE_NOW_SCRIPT)}>
+            <Text>Já estou vendo a nota</Text>
+          </Button>
+        </View>
+      </ScrollView>
     </View>
   );
 }
