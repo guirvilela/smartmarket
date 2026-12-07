@@ -46,12 +46,19 @@ LGPD (apagar compra; exclusão de conta pendente); nenhum dado pessoal em logs.
 
 QR real: `https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml?p=31261221414958002061650050005379711951134300%7C3%7C1`
 (leiaute v3: `chave|3|tpAmb`, sem hash). O portal de MG exige Cloudflare Turnstile + botão "Visualizar"
-(POST JSF) antes de mostrar a nota. Fluxo do app: scanner (`expo-camera`) → `parseNfceQrCode` →
-WebView (`react-native-webview`) na URL oficial do portal, navegação restrita a `isAllowedNavigation`
-(hosts da UF + `challenges.cloudflare.com`), o usuário resolve o Turnstile e toca em "Visualizar" (**nunca
-contornar CAPTCHA**) → script injetado captura o HTML quando `#myTable` aparece → `parseMgReceiptHtml` →
-tela de revisão → upload do HTML redigido para `fiscal-documents/<família>/<chave>.html` → RPC
-`import_invoice` → detalhe da compra.
+(POST JSF) antes de mostrar a nota. Fluxo do app: `/scanner` (`expo-camera`, modal de tela cheia; a aba
+central `(tabs)/scan` só redireciona para ele) → `parseNfceQrCode` → `/import?qr=` abre a URL oficial do
+portal numa WebView (`react-native-webview`) emoldurada como cartão do app ("Confirme que é você"): o script
+`RECEIPT_CAPTURE_SCRIPT` (`src/features/purchases/receipt-capture.ts`) esconde o cromo do portal e deixa
+visíveis só o widget do Turnstile e o botão; quando o portal emite `cf-turnstile-response`, o script toca em
+"Visualizar" sozinho (**nunca contornar CAPTCHA**: o widget continua sendo resolvido pelo Cloudflare/pessoa);
+instruções para interação manual só após `CHALLENGE_PATIENCE_MS` (8 s); botão "Mostrar o portal completo"
+(`FULL_PAGE_SCRIPT`) desfaz o recorte. Navegação do frame principal restrita a `isAllowedNavigation`
+(hosts da UF + `challenges.cloudflare.com`); `originWhitelist` da WebView = `WEBVIEW_ORIGIN_WHITELIST`
+(inclui `about:*`, `blob:*`, `data:*` porque o Turnstile cria frames `about:srcdoc`/`blob:` e sem isso fica
+preso em "Verifying…"; esses esquemas só valem em sub-frames). Quando `#myTable` aparece o script envia o
+HTML → `parseMgReceiptHtml` → tela de revisão → upload do HTML redigido para
+`fiscal-documents/<família>/<chave>.html` → RPC `import_invoice` → detalhe da compra.
 
 HTML da nota de MG: itens em `<tbody id="myTable">` com `<h7>DESCRIÇÃO</h7>` e `(Código: N)`, `Qtde total
 de ítens: 1.8880`, `UN: KG`, `Valor total R$: R$ 33,95` (sem preço unitário, GTIN ou desconto); totais em
@@ -65,8 +72,9 @@ quando o HTML real chegar, substituir o fixture e ajustar seletores.
 - Monorepo: `apps/mobile`, `supabase/`, `docs/`. **Sem backend próprio**: a API Java e `infrastructure/`
   foram removidas no pivô para Supabase (ADR-0003); o estado anterior está na tag `java-api-archive`.
 - Backend: Supabase (PostgreSQL 17 gerenciado, Auth, Storage). Migrações em `supabase/migrations`
-  (6 arquivos: extensões e helpers no schema `private`; identidade e famílias; lojas e catálogo; compras e
-  preços; listas; bucket). Funções públicas: `import_invoice(jsonb)`, `product_stats`, `household_summary`,
+  (7 arquivos: extensões e helpers no schema `private`; identidade e famílias; lojas e catálogo; compras e
+  preços; listas; bucket; view de preços por loja com nome/embalagem do produto + `household_stores`).
+  Funções públicas: `import_invoice(jsonb)`, `product_stats`, `household_summary`, `household_stores`,
   `compare_shopping_list`, `create_household_invite`, `join_household`, `enrich_store`. View
   `product_latest_store_prices`. Erros das funções: mensagem pt-BR + código estável em `hint`
   (`INVOICE_ALREADY_IMPORTED`, `INVOICE_TOTAL_MISMATCH`, `HOUSEHOLD_FORBIDDEN`, `INVITE_*`...), convertidos
@@ -108,23 +116,33 @@ Concluído e no GitHub:
   economia potencial, lista de supermercados conhecidos), Supermercado (lista precificada + montar lista),
   Histórico (gasto do mês, compras e detalhe com itens → produto), Produto (último preço, min/médio/máx,
   confiança, preço por loja), Listas (criar, itens do catálogo ou texto livre, marcar, comparar por
-  supermercado com cobertura), Conta (nome, família, membros, convite, entrar por código, sair), Scanner,
-  Importação assistida (WebView com allowlist + revisão + salvar). Módulo fiscal portado para TypeScript
-  com 124 testes; 137 testes no total, typecheck e lint verdes; `expo export` fecha o bundle.
+  supermercado com cobertura), Conta (nome, família, membros, convite, entrar por código, sair), Scanner
+  (`/scanner`), Importação assistida (cartão de verificação sobre a WebView, allowlist, revisão, salvar).
+  Módulo fiscal portado para TypeScript; **146 testes**, typecheck e lint verdes; `expo export` fecha o
+  bundle. Último commit: `a0baf8c`.
+- Correções após teste no aparelho/emulador: scanner ficava preto no Expo Go (conflito entre a aba `scan` e
+  a rota do scanner → rota própria `/scanner`); rótulos da tab bar cortados no iPhone (altura
+  `58 + insets.bottom`); Turnstile preso em "Verifying…" (`originWhitelist` bloqueava os frames internos do
+  widget → `WEBVIEW_ORIGIN_WHITELIST` + `isAllowedNavigation(..., isTopFrame)`); portal escondido atrás do
+  cartão "Confirme que é você" com auto-"Visualizar" após o token.
 - Removidos: `apps/api`, `infrastructure/`, `docs/firebase-setup.md`.
 
 Migrações aplicadas ao projeto remoto (`supabase db push --remote`; o CLI 3.x exige `--remote`) e auth
 configurado via `supabase config push` (config.jsonc podado para declarar só: redirect URLs, confirmação de
 e-mail desligada, senha mínima 8). Testado no emulador com Expo Go contra o projeto real: cadastro cria
-perfil + família (trigger), Início, criação de lista e item (RLS), portal da SEFAZ-MG abre na WebView com a
-allowlist funcionando. O Turnstile não conclui no emulador (WebView Chrome 83 de 2020); num celular atual
-deve passar sozinho e o app toca em "Visualizar". Conta de teste: gui@gmail.com.
+perfil + família (trigger), Início, criação de lista e item (RLS), scanner lê QR pela câmera virtual, portal
+da SEFAZ-MG abre dentro do cartão com widget + botão visíveis. O Turnstile não conclui no emulador Pixel_2
+API 30 (WebView Chrome 83 de 2020); AVD `Pixel_7_API35` foi criado (system image android-35) mas o boot não
+foi verificado. Num celular atual o widget deve passar e o app toca em "Visualizar". Conta de teste:
+gui@gmail.com. O parser HTML **ainda não viu uma nota real**.
 
 ## Pendências que dependem do Guilherme
 
 1. (feito) Migrações e config aplicadas ao projeto. Para novas migrações: `npx supabase@3 db push --remote`.
-2. Testar a importação no celular (Expo Go) com a nota de hoje; se o parser falhar no HTML real, capturar o
-   erro/HTML e ajustar `parseMgReceiptHtml` (fixture atual é sintético).
+2. Testar a importação no celular (Expo Go) com a nota de hoje: QR → cartão de verificação → revisão →
+   salvar. Se o Turnstile travar também no celular, reportar o que aparece no cartão; se o parser falhar no
+   HTML real, usar "Mostrar o portal completo", capturar o erro/HTML e ajustar `parseMgReceiptHtml` e os
+   seletores do `restyle()` em `receipt-capture.ts` (`#myTable`, botão "Visualizar", `.cf-turnstile`).
 3. Decidir sobre Google Sign-In (precisa de credenciais OAuth no Google Cloud).
 
 ## Plano restante
@@ -140,6 +158,20 @@ deve passar sozinho e o app toca em "Visualizar". Conta de teste: gui@gmail.com.
   test db` quando houver Docker, armazenamento de sessão com SecureStore (LargeSecureStore), CI (GitHub
   Actions: typecheck/lint/test + `supabase db push` em `main`).
 - Ícone e splash definitivos; EAS Build quando precisar de módulos nativos.
+- Do mockup do Início, ficaram fora do MVP: distância/tempo até o mercado (exige geolocalizar lojas) e aba
+  Ofertas.
+
+## Notas desta máquina (Windows, sem virtualização)
+
+- Docker não roda (sem suporte a virtualização), então `supabase start`/`db reset`/`test db` não funcionam;
+  migrações são validadas num PostgreSQL 16 embarcado fora do repositório: `~/sc-sqlcheck/run.mjs` +
+  `shim.sql` (emula `auth.uid()`, roles `anon`/`authenticated`, `storage.*`), dados em `~/sc-pgdata`, porta
+  54331; `node.exe run.mjs all` aplica as migrações e roda os cenários. Tipos: `npx supabase@3 gen types
+  typescript --db-url postgresql://postgres@127.0.0.1:54331/postgres --schema public`.
+- Emulador: `adb reverse tcp:8081 tcp:8081`, Metro com `npx expo start --port 8081` (não usar `CI=1`, desliga
+  o reload) e abrir `exp://127.0.0.1:8081` no Expo Go; deep link da importação:
+  `exp://127.0.0.1:8081/--/import?qr=<url do QR codificada>`. Screenshots: `adb exec-out screencap -p`.
+- Build nativo Android falha aqui por caminhos > 260 caracteres (`eas.json` pronto para EAS Build).
 
 ## Como rodar
 
