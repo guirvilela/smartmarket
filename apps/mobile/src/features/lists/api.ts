@@ -106,6 +106,18 @@ export function useAddListItem(listId: string) {
   });
 }
 
+/** Deletes a list and, through the database cascade, its items. Members of the household only (RLS). */
+export function useDeleteShoppingList() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (listId: string) => {
+      const { error } = await requireSupabase().from('shopping_lists').delete().eq('id', listId);
+      if (error) throw fromPostgrestError(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: listKeys.all }),
+  });
+}
+
 /**
  * Adds a product to whichever list the caller picks (the store screen offers a list picker). If the
  * product is already there, its quantity grows instead of creating a duplicate row.

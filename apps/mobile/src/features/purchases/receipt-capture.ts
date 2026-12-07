@@ -7,14 +7,18 @@
  * the script submits the form the same way the user would, then posts the page HTML back to the app when
  * the receipt table is present. If Cloudflare asks for an interactive check, the person must complete it.
  *
- * The script also restyles the page so only the verification block is visible inside the app's own
- * card: portal menu, headings, notes and footer are hidden; the widget and the button are untouched.
+ * The script also restyles the page so only the Cloudflare widget is visible inside the app's own card:
+ * portal menu, headings, notes, footer and the "Visualizar" button itself are hidden. The button is still
+ * in the page and is clicked by the script once the token exists (a hidden element can be clicked
+ * programmatically); the person never needs to find it. "Mostrar o portal completo" undoes the restyle.
  */
 export const RECEIPT_CAPTURE_MESSAGE = 'receipt-html';
 export const PAGE_STATE_MESSAGE = 'page-state';
 
-/** Height, in CSS pixels, the isolated verification block needs (widget + button + spacing). */
-export const PORTAL_FRAME_HEIGHT = 230;
+/** Height, in CSS pixels, the isolated verification block needs (the 65px widget plus spacing). */
+export const PORTAL_FRAME_HEIGHT = 130;
+/** Where the pinned widget sits inside that frame: centred vertically ((130 - 65) / 2). */
+const WIDGET_TOP_OFFSET = 32;
 
 export const RECEIPT_CAPTURE_SCRIPT = `
 (function () {
@@ -38,8 +42,9 @@ export const RECEIPT_CAPTURE_SCRIPT = `
     }
     return null;
   };
-  // Keeps only the ancestors of the challenge widget and the button; everything else on the page is
-  // hidden, so the app can frame the verification like one of its own cards.
+  // Keeps only the ancestors of the challenge widget; everything else on the page is hidden, so the app
+  // can frame the verification like one of its own cards. The submit button is hidden too: the script
+  // clicks it as soon as Cloudflare issues the token.
   var restyle = function () {
     if (window.__smartComprasFullPage || window.__smartComprasStyled) { return; }
     var w = widget();
@@ -48,8 +53,6 @@ export const RECEIPT_CAPTURE_SCRIPT = `
     var node = w;
     while (node && node !== document.body) { keep.push(node); node = node.parentElement; }
     var button = viewButton();
-    node = button;
-    while (node && node !== document.body) { keep.push(node); node = node.parentElement; }
     var isKept = function (el) { return keep.indexOf(el) !== -1; };
     var hideSiblings = function (el) {
       var parent = el.parentElement;
@@ -68,22 +71,27 @@ export const RECEIPT_CAPTURE_SCRIPT = `
       + ' .panel-heading, .card-header, legend, h1, h2, h3, h4, h5, label, p, small { display: none !important; }'
       + ' .panel, .panel-body, .card, .card-body, form, fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; }';
     document.head.appendChild(style);
-    var container = keep.length ? keep[keep.length - 1] : null;
-    if (container) {
-      container.style.setProperty('display', 'flex', 'important');
-      container.style.setProperty('flex-direction', 'column', 'important');
-      container.style.setProperty('align-items', 'center', 'important');
-      container.style.setProperty('gap', '16px', 'important');
-      container.style.setProperty('padding', '16px 0', 'important');
+    // Pin the widget to the top of the viewport at its native 300x65 size: whatever spacing the hidden
+    // layout leaves behind (navbar offsets, container padding) no longer pushes it out of the app's
+    // small frame. Its ancestors must stay displayed for the widget to render, so they are made
+    // invisible instead of removed: no stray borders or rules show through.
+    w.setAttribute('data-smart-compras-widget', '');
+    style.textContent += ' body, body * { visibility: hidden !important; }'
+      + ' [data-smart-compras-widget], [data-smart-compras-widget] * { visibility: visible !important; }';
+    w.style.setProperty('position', 'fixed', 'important');
+    w.style.setProperty('top', '${WIDGET_TOP_OFFSET}px', 'important');
+    w.style.setProperty('left', '50%', 'important');
+    w.style.setProperty('transform', 'translateX(-50%)', 'important');
+    w.style.setProperty('margin', '0', 'important');
+    w.style.setProperty('width', '300px', 'important');
+    w.style.setProperty('min-height', '65px', 'important');
+    w.style.setProperty('z-index', '2147483647', 'important');
+    var frames = w.tagName === 'IFRAME' ? [w] : w.querySelectorAll('iframe');
+    for (var f = 0; f < frames.length; f++) {
+      frames[f].style.setProperty('width', '300px', 'important');
+      frames[f].style.setProperty('height', '65px', 'important');
     }
-    if (button) {
-      button.style.setProperty('width', '300px', 'important');
-      button.style.setProperty('max-width', '100%', 'important');
-      button.style.setProperty('border-radius', '12px', 'important');
-      button.style.setProperty('background', '#1E8E3E', 'important');
-      button.style.setProperty('border-color', '#1E8E3E', 'important');
-      button.style.setProperty('font-weight', '600', 'important');
-    }
+    if (button) { button.style.setProperty('display', 'none', 'important'); }
     window.__smartComprasStyled = true;
   };
   var state = function () {

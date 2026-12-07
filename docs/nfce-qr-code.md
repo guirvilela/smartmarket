@@ -63,7 +63,9 @@ e serviços de "resolução de captcha" violam os termos do portal e a regra do 
 
 - Abre o portal oficial dentro do app (WebView restrita aos hosts da UF e da Cloudflare).
 - Deixa a Cloudflare decidir sozinha. Na maioria dos celulares ela aprova sem interação; quando aprova,
-  preenche o campo `cf-turnstile-response` e o script injetado toca em "Visualizar" pela pessoa.
+  preenche o campo `cf-turnstile-response` e o script injetado clica em "Visualizar" pela pessoa. O botão
+  fica escondido dentro do cartão do app (só o widget aparece); "Mostrar o portal completo" revela a página
+  inteira, botão incluído, para quando algo sair do roteiro.
 - Se a Cloudflare exigir a caixa interativa, o cabeçalho passa a instruir a pessoa depois de 8 s; o app
   nunca marca a caixa.
 - Quando a tabela de itens aparece, o HTML é lido, revisado pela pessoa e importado.

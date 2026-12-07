@@ -10,6 +10,7 @@ import {
   PlusIcon,
   ShoppingCartIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -95,7 +96,6 @@ export default function StoreScreen() {
     <DetailScreen
       overlay={
         <>
-          <CartButton count={items.length} open={cartOpen} onPress={() => setCartOpen((v) => !v)} />
           {cartOpen ? (
             <CartPanel
               listId={cartListId}
@@ -107,6 +107,8 @@ export default function StoreScreen() {
               onClose={() => setCartOpen(false)}
             />
           ) : null}
+          {/* After the panel so it stays above the dimmed backdrop and reads as the close control. */}
+          <CartButton count={items.length} open={cartOpen} onPress={() => setCartOpen((v) => !v)} />
           {/* Sheets mount only while open so their local state starts fresh every time. */}
           {selected ? (
             <ProductSheet
@@ -458,7 +460,7 @@ function CartButton({
         shadowOffset: { width: 0, height: 4 },
         elevation: 6,
       }}>
-      <Icon as={ShoppingCartIcon} size={26} className="text-primary-foreground" />
+      <Icon as={open ? XIcon : ShoppingCartIcon} size={26} className="text-primary-foreground" />
       {count > 0 ? (
         <View className="absolute -right-1 -top-1 h-6 min-w-6 items-center justify-center rounded-full border-2 border-background bg-foreground px-1.5">
           <Text className="font-sans-semibold text-xs text-background">{count}</Text>
@@ -489,8 +491,9 @@ function CartPanel({
   const pricing = React.useMemo(() => priceListAtStore(items, prices), [items, prices]);
   return (
     <>
+      {/* Dimmed backdrop: makes it obvious the cart is open and that the list behind is not tappable. */}
       <Pressable
-        className="absolute inset-0"
+        className="absolute inset-0 bg-foreground/50"
         onPress={onClose}
         accessibilityRole="button"
         accessibilityLabel="Fechar lista de compras"

@@ -1,7 +1,7 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { CheckIcon, Trash2Icon } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { DetailScreen, HeroHeader } from '@/components/detail-screen';
 import { Badge, EmptyState, ErrorNote, Loading } from '@/components/feedback';
@@ -14,6 +14,7 @@ import { Text } from '@/components/ui/text';
 import {
   useAddListItem,
   useCompareShoppingList,
+  useDeleteShoppingList,
   useListSuggestions,
   useRemoveListItem,
   useShoppingList,
@@ -34,6 +35,7 @@ export default function ShoppingListScreen() {
   const addItem = useAddListItem(listId);
   const toggleItem = useToggleListItem(listId);
   const removeItem = useRemoveListItem(listId);
+  const deleteList = useDeleteShoppingList();
   const [comparing, setComparing] = React.useState(false);
   const comparison = useCompareShoppingList(id ?? null, comparing);
 
@@ -65,6 +67,26 @@ export default function ShoppingListScreen() {
   }
 
   const typing = selected !== null || term.trim().length > 0;
+
+  function confirmDeleteList() {
+    if (!list.data) return;
+    Alert.alert(
+      'Apagar lista',
+      `"${list.data.name}" e seus ${items.length} ${items.length === 1 ? 'item somem' : 'itens somem'} para toda a família. Os preços dos produtos continuam no catálogo.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Apagar',
+          style: 'destructive',
+          onPress: () =>
+            deleteList
+              .mutateAsync(list.data!.id)
+              .then(() => router.replace('/lists'))
+              .catch(() => {}),
+        },
+      ]
+    );
+  }
 
   return (
     <DetailScreen>
@@ -231,6 +253,19 @@ export default function ShoppingListScreen() {
                 o mercado tem.
               </Text>
             ) : null}
+          </View>
+        ) : null}
+
+        {list.data ? (
+          <View className="gap-2 pt-2">
+            <Button
+              variant="outline"
+              className="self-start"
+              onPress={confirmDeleteList}
+              disabled={deleteList.isPending}>
+              <Text>{deleteList.isPending ? 'Apagando…' : 'Apagar lista'}</Text>
+            </Button>
+            {deleteList.error ? <ErrorNote error={deleteList.error} /> : null}
           </View>
         ) : null}
       </>

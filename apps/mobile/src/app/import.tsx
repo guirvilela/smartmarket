@@ -36,7 +36,13 @@ import {
   RECEIPT_CAPTURE_SCRIPT,
   type PageStateMessage,
 } from '@/features/purchases/receipt-capture';
-import { formatCnpj, formatCurrency, formatDateTime, formatQuantity, titleCase } from '@/lib/format';
+import {
+  formatCnpj,
+  formatCurrency,
+  formatDateTime,
+  formatQuantity,
+  titleCase,
+} from '@/lib/format';
 import { toAppError } from '@/lib/supabase/errors';
 import { goBackOrHome, goHome } from '@/lib/navigation';
 import { THEME } from '@/lib/theme';
@@ -173,8 +179,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
     );
   }
 
-  const duplicateId =
-    step.kind === 'duplicate' ? step.invoiceId : (existing.data?.id ?? null);
+  const duplicateId = step.kind === 'duplicate' ? step.invoiceId : (existing.data?.id ?? null);
   if (step.kind === 'duplicate' || existing.data) {
     return (
       <OutcomeStep
@@ -190,6 +195,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
             ? { label: 'Ver compra', onPress: () => openPurchase(duplicateId, 'existing') }
             : null
         }
+        secondary={{ label: 'Enviar nova nota', onPress: () => router.replace('/scanner') }}
       />
     );
   }
@@ -224,7 +230,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
         : 'Verificando sua nota…';
   const explanation =
     phase === 'needs-person'
-      ? 'A SEFAZ pediu uma confirmação rápida. Marque a caixa acima e, se o botão aparecer, toque em Visualizar.'
+      ? 'A SEFAZ pediu uma confirmação rápida. Marque a caixa acima; depois disso a nota abre sozinha.'
       : phase === 'reading'
         ? 'Verificação concluída. Os itens estão sendo lidos; isso leva alguns segundos.'
         : 'A nota fica no portal da SEFAZ de ' +
@@ -450,11 +456,14 @@ function OutcomeStep({
   title,
   description,
   primary,
+  secondary = null,
 }: {
   tone: 'success' | 'attention';
   title: string;
   description: string;
   primary: { label: string; onPress: () => void } | null;
+  /** Optional middle action (e.g. scan another receipt), drawn as an outline button. */
+  secondary?: { label: string; onPress: () => void } | null;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -492,7 +501,12 @@ function OutcomeStep({
             <Text>{primary.label}</Text>
           </Button>
         ) : null}
-        <Button size="lg" variant={primary ? 'outline' : 'default'} onPress={goHome}>
+        {secondary ? (
+          <Button size="lg" variant={primary ? 'outline' : 'default'} onPress={secondary.onPress}>
+            <Text>{secondary.label}</Text>
+          </Button>
+        ) : null}
+        <Button size="lg" variant={primary || secondary ? 'ghost' : 'default'} onPress={goHome}>
           <Text>Voltar pro início</Text>
         </Button>
       </View>

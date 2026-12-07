@@ -49,9 +49,10 @@ QR real: `https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml?p
 (POST JSF) antes de mostrar a nota. Fluxo do app: `/scanner` (`expo-camera`, modal de tela cheia; a aba
 central `(tabs)/scan` só redireciona para ele) → `parseNfceQrCode` → `/import?qr=` abre a URL oficial do
 portal numa WebView (`react-native-webview`) emoldurada como cartão do app ("Confirme que é você"): o script
-`RECEIPT_CAPTURE_SCRIPT` (`src/features/purchases/receipt-capture.ts`) esconde o cromo do portal e deixa
-visíveis só o widget do Turnstile e o botão; quando o portal emite `cf-turnstile-response`, o script toca em
-"Visualizar" sozinho (**nunca contornar CAPTCHA**: o widget continua sendo resolvido pelo Cloudflare/pessoa);
+`RECEIPT_CAPTURE_SCRIPT` (`src/features/purchases/receipt-capture.ts`) esconde o cromo do portal **e o
+botão "Visualizar"**, deixando visível só o widget do Turnstile, fixado (`position: fixed`, 300×65) no centro
+de um quadro de 130 px (`PORTAL_FRAME_HEIGHT`); quando o portal emite `cf-turnstile-response`, o script
+clica no botão escondido sozinho (**nunca contornar CAPTCHA**: o widget continua sendo resolvido pelo Cloudflare/pessoa);
 instruções para interação manual só após `CHALLENGE_PATIENCE_MS` (8 s); botão "Mostrar o portal completo"
 (`FULL_PAGE_SCRIPT`) desfaz o recorte. Navegação do frame principal restrita a `isAllowedNavigation`
 (hosts da UF + `challenges.cloudflare.com`); `originWhitelist` da WebView = `WEBVIEW_ORIGIN_WHITELIST`
@@ -112,9 +113,9 @@ as células desse painel e qualquer número de 11 dígitos com DV de CPF; detalh
   = só preços (preço em destaque à direita, "atualizado …" embaixo do nome, "por kg" quando pesado); tocar
   no produto abre um bottom sheet (`components/sheet.tsx`, Modal com SafeAreaProvider próprio) com
   "Adicionar à lista ›" (escolhe a lista; se já estiver nela, soma 1) e "Ver histórico de preços". Botão de
-  carrinho flutuante no canto inferior direito com contador; abre painel com a lista escolhida (chips se
-  houver mais de uma), itens com stepper −/+ (0,5 em KG/L; lixeira no mínimo), total neste mercado e
-  "Abrir lista". Nada de seção "lista neste mercado" no topo. Detalhes em `docs/mobile-design-proposal.md`.
+  carrinho flutuante no canto inferior direito com contador; abre painel com fundo escurecido (o botão vira
+  um X) com a lista escolhida (chips se houver mais de uma), itens com stepper −/+ (0,5 em KG/L; lixeira no
+  mínimo), total neste mercado e "Abrir lista". Nada de seção "lista neste mercado" no topo. Detalhes em `docs/mobile-design-proposal.md`.
 
 ## Projeto Supabase (desenvolvimento)
 
@@ -140,7 +141,8 @@ Concluído e no GitHub:
   cobertura), Conta (nome, família, membros, convite, entrar por código, sair), Scanner (`/scanner`),
   Importação assistida (pré-checagem de nota já cadastrada antes do portal, cartão de verificação sobre a
   WebView, revisão com "Cancelar", tela de sucesso "Compra registrada com sucesso" com "Visualizar
-  compra"/"Voltar pro início", tela "Nota já cadastrada"). **164 testes**, typecheck e lint verdes.
+  compra"/"Voltar pro início", tela "Nota já cadastrada" com "Ver compra" / "Enviar nova nota" / "Voltar pro
+  início"). Listas podem ser apagadas no fim da tela da lista (confirmação; cascata apaga os itens). **164 testes**, typecheck e lint verdes.
 - **Primeira nota real importada pelo Guilherme no celular (06/12, 12 itens, R$ 97,69) com sucesso.** O HTML
   real virou fixture sanitizado e o parser foi ajustado: chave com pontuação fiscal, totais com ponto decimal
   (antes caíam no fallback da soma dos itens, ou seja, a checagem contra o total impresso não acontecia),
