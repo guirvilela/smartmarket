@@ -391,6 +391,20 @@ function ReviewStep({
           </Pressable>
         </View>
 
+        <View className="gap-2 rounded-xl border border-border bg-card p-4">
+          <Text className="font-sans-semibold text-base text-foreground">Destino da compra</Text>
+          <Segmented
+            options={VISIBILITY_OPTIONS}
+            value={visibility}
+            onChange={onVisibilityChange}
+          />
+          <Text className="text-xs text-muted-foreground">
+            {visibility === 'FAMILY'
+              ? 'Entra no histórico e nos gastos da família.'
+              : 'Fica só no seu histórico; a família não vê esta compra. Os preços continuam ajudando a comparação de todo mundo.'}
+          </Text>
+        </View>
+
         <View className="flex-row items-end justify-between rounded-xl border border-border bg-card p-4">
           <View className="gap-0.5">
             <Text className="text-sm text-muted-foreground">Total da nota</Text>
@@ -402,20 +416,6 @@ function ReviewStep({
             </Text>
           </View>
           <Price value={receipt.totalAmount} size="lg" />
-        </View>
-
-        <View className="gap-2 rounded-xl border border-border bg-card p-4">
-          <Text className="font-sans-medium text-sm text-foreground">Quem vê esta compra</Text>
-          <Segmented
-            options={VISIBILITY_OPTIONS}
-            value={visibility}
-            onChange={onVisibilityChange}
-          />
-          <Text className="text-xs text-muted-foreground">
-            {visibility === 'FAMILY'
-              ? 'Entra no histórico da família.'
-              : 'Fica só no seu histórico; a família não vê a compra. Os preços continuam ajudando a comparação de todo mundo.'}
-          </Text>
         </View>
 
         {receipt.warnings.length > 0 ? (

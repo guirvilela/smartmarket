@@ -48,10 +48,10 @@ export default function ProductDetailScreen() {
         ) : null}
       </HeroHeader>
 
-      {product.data ? (
+      {product.data && (isAdmin || product.data.image_path) ? (
         <ProductPhotoCard
           product={product.data}
-          canChange={isAdmin || !product.data.image_path}
+          canChange={isAdmin}
           canRemove={isAdmin && !!product.data.image_path}
           onChange={() => setChoosingPhoto(true)}
         />
@@ -191,7 +191,7 @@ function ProductPhotoCard({
           <Text className="text-sm text-muted-foreground">
             {product.image_path
               ? 'Foto compartilhada com todo mundo que usa o app.'
-              : 'Sem foto ainda. A primeira foto que alguém enviar vale para todo mundo.'}
+              : 'Sem foto ainda. Só administradores adicionam fotos; elas valem para todo mundo.'}
           </Text>
           <View className="flex-row flex-wrap gap-2">
             {canChange ? (

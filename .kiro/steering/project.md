@@ -180,8 +180,10 @@ Concluído e no GitHub:
 - 08/12: compras e listas **pessoais** ("Só minha") escolhidas ao salvar a nota (revisão) e ao criar a lista;
   Histórico com filtro Família | Pessoal (gasto do mês e gráficos seguem o filtro, calculados no app a
   partir de `usePurchases`; `household_summary` deixou de ser usado). **Fotos de produto** (expo-image-picker +
-  expo-image-manipulator + expo-image, todos no Expo Go): tela do produto tem "Adicionar foto"
-  (câmera/galeria), admin troca/remove; miniaturas na tela do supermercado. **Aparência** (Automático/Claro/
+  expo-image-manipulator + expo-image, todos no Expo Go): **só admin** adiciona/troca/remove ("Adicionar
+  foto" com câmera/galeria na tela do produto; quem não é admin só vê a foto); miniaturas na tela do
+  supermercado. Revisão da nota abre com "Destino da compra" (Da família | Só minha); o gráfico do Histórico
+  mostra família e pessoal como barras separadas (a série pessoal só aparece se a pessoa tiver compras pessoais). **Aparência** (Automático/Claro/
   Escuro) em Conta, persistida em AsyncStorage via `features/settings/appearance.tsx`.
 - Testes de componente funcionam (`@testing-library/react-native` 14: `render`/`fireEvent` são
   **assíncronos**, sempre `await`); `lucide-react-native` é mockado em `jest.setup.js` (o barrel ESM

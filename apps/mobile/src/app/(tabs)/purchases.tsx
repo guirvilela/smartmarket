@@ -54,7 +54,26 @@ export default function PurchasesScreen() {
     [visible]
   );
   const currentMonth = months[months.length - 1];
-  const hasSpending = months.some((month) => month.total > 0);
+  // The chart always separates the two destinations: family bars never include personal purchases,
+  // and the personal series only exists when this person has private purchases.
+  const familyMonths = React.useMemo(
+    () =>
+      monthlySpending(
+        purchasesInScope(purchases.data ?? [], 'FAMILY', user?.id ?? null),
+        CHART_MONTHS
+      ),
+    [purchases.data, user?.id]
+  );
+  const personalMonths = React.useMemo(
+    () =>
+      monthlySpending(
+        purchasesInScope(purchases.data ?? [], 'PERSONAL', user?.id ?? null),
+        CHART_MONTHS
+      ),
+    [purchases.data, user?.id]
+  );
+  const hasPersonal = personalMonths.some((month) => month.total > 0);
+  const hasSpending = familyMonths.some((month) => month.total > 0) || hasPersonal;
 
   const header = (
     <View className="gap-6 pb-4">
@@ -90,17 +109,47 @@ export default function PurchasesScreen() {
             <Text className="text-xs text-muted-foreground">Últimos {CHART_MONTHS} meses</Text>
           </View>
           <BarChart
-            accessibilityLabel={months
-              .map((month) => `${month.label}: ${formatCurrency(month.total)}`)
-              .join(', ')}
-            bars={months.map((month) => ({
+            accessibilityLabel={familyMonths
+              .map(
+                (month, index) =>
+                  `${month.label}: família ${formatCurrency(month.total)}${hasPersonal ? `, pessoal ${formatCurrency(personalMonths[index]?.total ?? 0)}` : ''}`
+              )
+              .join('; ')}
+            series={
+              hasPersonal
+                ? [
+                    {
+                      key: 'family',
+                      label: 'Família',
+                      highlightedClassName: 'bg-primary',
+                      className: 'bg-primary/30',
+                    },
+                    {
+                      key: 'personal',
+                      label: 'Pessoal (só você)',
+                      highlightedClassName: 'bg-foreground/70',
+                      className: 'bg-foreground/25',
+                    },
+                  ]
+                : undefined
+            }
+            bars={familyMonths.map((month, index) => ({
               key: month.key,
               label: month.label,
-              value: month.total,
+              values: hasPersonal
+                ? [month.total, personalMonths[index]?.total ?? 0]
+                : [month.total],
               valueLabel: formatCurrencyCompact(month.total),
               highlighted: month.current,
             }))}
           />
+          {hasPersonal && currentMonth ? (
+            <Text className="text-xs text-muted-foreground">
+              Em {monthName()}: família{' '}
+              {formatCurrency(familyMonths[familyMonths.length - 1]?.total ?? 0)} · pessoal{' '}
+              {formatCurrency(personalMonths[personalMonths.length - 1]?.total ?? 0)}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 

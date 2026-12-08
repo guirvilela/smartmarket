@@ -25,7 +25,7 @@ Este documento registra regras de produto acordadas para o catálogo, a importa�
 ## Fotos de produtos
 
 - Um produto tem no máximo uma foto, visível para todas as famílias (bucket público `product-images`, caminho `<id do produto>/<timestamp>.jpg`, reduzida a 640 px pelo app).
-- Qualquer pessoa pode enviar a **primeira** foto de um produto; trocar ou remover é só para administradores do app.
+- Só administradores do app adicionam, trocam ou removem fotos (política do bucket e função `set_product_image`).
 
 ## Supermercados
 

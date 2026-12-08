@@ -67,8 +67,8 @@ export function base64ToBytes(base64: string): Uint8Array {
 }
 
 /**
- * Uploads a photo and points the product at it. The database accepts the first photo from anyone and
- * later changes from administrators only (`PRODUCT_IMAGE_LOCKED` otherwise).
+ * Uploads a photo and points the product at it. Administrators only: the database refuses everyone else
+ * (`PRODUCT_IMAGE_FORBIDDEN`), both for the upload and for the product update.
  */
 export function useSetProductImage() {
   const queryClient = useQueryClient();
