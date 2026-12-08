@@ -96,6 +96,25 @@ export function spendingByStore(
     .sort((a, b) => b.total - a.total || (a.storeName ?? '').localeCompare(b.storeName ?? ''));
 }
 
+/** What the Histórico tab shows: the household's shared purchases or the viewer's private ones. */
+export type Scope = 'FAMILY' | 'PERSONAL';
+
+/**
+ * Filters purchases for a scope. FAMILY keeps what the whole household sees; PERSONAL keeps the viewer's
+ * private imports only (other people's private purchases never reach the app in the first place).
+ */
+export function purchasesInScope<T extends { visibility: string; imported_by: string | null }>(
+  purchases: readonly T[],
+  scope: Scope,
+  viewerId: string | null
+): T[] {
+  return purchases.filter((purchase) =>
+    scope === 'FAMILY'
+      ? purchase.visibility !== 'PERSONAL'
+      : purchase.visibility === 'PERSONAL' && purchase.imported_by === viewerId
+  );
+}
+
 /** First day of the month `months - 1` months before `now` (the start of a `months`-long window). */
 export function windowStart(months: number, now: Date = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);

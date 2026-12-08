@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { AuthSessionProvider } from '@/features/auth/auth-session';
+import { AppearanceProvider } from '@/features/settings/appearance';
 import { AppError } from '@/lib/supabase/errors';
 
 export function createQueryClient(): QueryClient {
@@ -30,7 +31,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = React.useState(createQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthSessionProvider>{children}</AuthSessionProvider>
+      <AppearanceProvider>
+        <AuthSessionProvider>{children}</AuthSessionProvider>
+      </AppearanceProvider>
     </QueryClientProvider>
   );
 }

@@ -30,6 +30,7 @@ function price(product_id: string, unit_price: number): ProductLatestStorePriceR
     product_name: product_id.toUpperCase(),
     product_package_quantity: null,
     product_package_unit: null,
+    product_image_path: null,
   };
 }
 

@@ -139,33 +139,87 @@ export function useCreateInvite(householdId: string | null) {
   });
 }
 
+/** Everything that depends on which household the person is in. */
+function invalidateHouseholdScope(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: householdKeys.all });
+  queryClient.invalidateQueries({ queryKey: ['purchases'] });
+  queryClient.invalidateQueries({ queryKey: ['lists'] });
+  queryClient.invalidateQueries({ queryKey: ['stores'] });
+}
+
+/**
+ * Joins the family behind an invite code. The database moves the person's purchases and lists along and
+ * drops the household left behind; the resolved household row lets the screen confirm by name.
+ */
 export function useJoinHousehold() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (code: string): Promise<string> => {
-      const { data, error } = await requireSupabase().rpc('join_household', {
+    mutationFn: async (code: string): Promise<HouseholdRow> => {
+      const client = requireSupabase();
+      const { data, error } = await client.rpc('join_household', {
         p_code: code.trim().toUpperCase(),
       });
       if (error) throw fromPostgrestError(error);
-      return data as string;
+      const { data: household, error: readError } = await client
+        .from('households')
+        .select('*')
+        .eq('id', data as string)
+        .single();
+      if (readError) throw fromPostgrestError(readError);
+      return household;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: householdKeys.all });
-      queryClient.invalidateQueries({ queryKey: ['purchases'] });
-      queryClient.invalidateQueries({ queryKey: ['lists'] });
+    onSuccess: () => invalidateHouseholdScope(queryClient),
+  });
+}
+
+/** Members leave; the database gives them a fresh personal household with their own data. */
+export function useLeaveHousehold() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (householdId: string): Promise<string> => {
+      const { data, error } = await requireSupabase().rpc('leave_household', {
+        p_household_id: householdId,
+      });
+      if (error) throw fromPostgrestError(error);
+      return data;
     },
+    onSuccess: () => invalidateHouseholdScope(queryClient),
+  });
+}
+
+/** The administrator removes a member (Row Level Security allows exactly that pair). */
+export function useRemoveMember(householdId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      if (!householdId) throw new Error('Nenhuma família selecionada.');
+      const { error } = await requireSupabase()
+        .from('household_members')
+        .delete()
+        .eq('household_id', householdId)
+        .eq('user_id', userId);
+      if (error) throw fromPostgrestError(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: householdKeys.all }),
   });
 }
 
 export function useRenameHousehold() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ householdId, name }: { householdId: string; name: string }) => {
-      const { error } = await requireSupabase()
-        .from('households')
-        .update({ name: name.trim() })
-        .eq('id', householdId);
+    mutationFn: async ({
+      householdId,
+      name,
+    }: {
+      householdId: string;
+      name: string;
+    }): Promise<HouseholdRow> => {
+      const { data, error } = await requireSupabase().rpc('rename_household', {
+        p_household_id: householdId,
+        p_name: name,
+      });
       if (error) throw fromPostgrestError(error);
+      return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: householdKeys.all }),
   });

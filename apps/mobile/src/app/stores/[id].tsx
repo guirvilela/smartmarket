@@ -21,6 +21,7 @@ import { Field } from '@/components/field';
 import { DetailScreen, HeroHeader } from '@/components/detail-screen';
 import { ListGroup } from '@/components/list-group';
 import { Price } from '@/components/price';
+import { ProductImage } from '@/components/product-image';
 import { Sheet } from '@/components/sheet';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -254,6 +255,7 @@ function ProductPriceRow({
       accessibilityRole="button"
       accessibilityLabel={`${titleCase(row.product_name)}, ${formatCurrency(row.unit_price)}${suffix ? ` ${suffix}` : ''}`}
       className="flex-row items-center gap-3 px-4 py-3 active:bg-accent">
+      <ProductImage path={row.product_image_path} size={44} />
       <View className="flex-1 gap-0.5">
         <Text className="font-sans-medium text-base text-foreground">
           {titleCase(row.product_name)}

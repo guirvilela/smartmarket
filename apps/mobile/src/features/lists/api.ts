@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuthSession } from '@/features/auth/auth-session';
+import type { Visibility } from '@/features/visibility';
 import { requireSupabase } from '@/lib/supabase/client';
 import type {
   CompareShoppingListRow,
@@ -59,15 +60,23 @@ export function useShoppingList(listId: string | null) {
   });
 }
 
+/**
+ * Creates a list. A plain string keeps the old call sites (family list); an object also chooses who
+ * sees it: FAMILY (everyone in the household) or PERSONAL (only its creator).
+ */
 export function useCreateShoppingList(householdId: string | null) {
   const queryClient = useQueryClient();
   const { user } = useAuthSession();
   return useMutation({
-    mutationFn: async (name: string): Promise<ShoppingListRow> => {
+    mutationFn: async (
+      input: string | { name: string; visibility?: Visibility }
+    ): Promise<ShoppingListRow> => {
       if (!householdId || !user) throw new Error('Nenhuma família selecionada.');
+      const name = typeof input === 'string' ? input : input.name;
+      const visibility = typeof input === 'string' ? 'FAMILY' : (input.visibility ?? 'FAMILY');
       const { data, error } = await requireSupabase()
         .from('shopping_lists')
-        .insert({ household_id: householdId, name: name.trim(), created_by: user.id })
+        .insert({ household_id: householdId, name: name.trim(), created_by: user.id, visibility })
         .select('*')
         .single();
       if (error) throw fromPostgrestError(error);

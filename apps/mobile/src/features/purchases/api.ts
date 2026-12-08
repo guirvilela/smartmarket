@@ -5,6 +5,7 @@ import { redactPersonalData, type NfceQrCode, type Receipt } from '@/features/fi
 import { householdKeys } from '@/features/households/api';
 import { listKeys } from '@/features/lists/api';
 import { storeKeys } from '@/features/stores/api';
+import type { Visibility } from '@/features/visibility';
 import { requireSupabase } from '@/lib/supabase/client';
 import type {
   ImportInvoiceResult,
@@ -18,7 +19,10 @@ import type {
 import { AppError, fromPostgrestError } from '@/lib/supabase/errors';
 
 export type PurchaseListEntry = InvoiceRow & {
-  stores: Pick<StoreRow, 'id' | 'legal_name' | 'trade_name' | 'display_name' | 'city' | 'uf'> | null;
+  stores: Pick<
+    StoreRow,
+    'id' | 'legal_name' | 'trade_name' | 'display_name' | 'city' | 'uf'
+  > | null;
 };
 
 export type PurchaseItem = InvoiceItemRow & {
@@ -101,6 +105,8 @@ export interface ImportReceiptInput {
   /** Raw page captured from the UF portal; stored redacted next to the purchase. */
   documentHtml: string | null;
   source: InvoiceSource;
+  /** FAMILY (default) is seen by the household; PERSONAL only by the person importing. */
+  visibility?: Visibility;
 }
 
 /** Payload accepted by the import_invoice database function (see supabase/migrations). */
@@ -113,6 +119,7 @@ export function buildImportPayload(
     household_id: householdId,
     access_key: receipt.accessKey.value,
     source,
+    visibility: input.visibility ?? 'FAMILY',
     environment: qrCode.environment,
     issued_at: receipt.issuedAt,
     store: {

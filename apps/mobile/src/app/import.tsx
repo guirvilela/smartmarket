@@ -9,6 +9,7 @@ import { Badge, ErrorNote } from '@/components/feedback';
 import { ListGroup, ListRow } from '@/components/list-group';
 import { Price } from '@/components/price';
 import { Screen } from '@/components/screen';
+import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -26,6 +27,7 @@ import {
 } from '@/features/fiscal';
 import { useCurrentHousehold } from '@/features/households/api';
 import { useExistingPurchase, useImportReceipt } from '@/features/purchases/api';
+import { VISIBILITY_OPTIONS, type Visibility } from '@/features/visibility';
 import {
   FULL_PAGE_SCRIPT,
   parseWebViewMessage,
@@ -107,6 +109,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
   const [blockedHost, setBlockedHost] = React.useState<string | null>(null);
   const [pageLoading, setPageLoading] = React.useState(true);
   const [fullPage, setFullPage] = React.useState(false);
+  const [visibility, setVisibility] = React.useState<Visibility>('FAMILY');
 
   React.useEffect(() => {
     const startedAt = Date.now();
@@ -151,6 +154,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
         qrCode,
         documentHtml: html,
         source: 'HTML_MG',
+        visibility,
       });
       setStep(
         result.already_imported
@@ -216,6 +220,8 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
         saving={importReceipt.isPending}
         error={importReceipt.error}
         onSave={() => save(step.receipt, step.html)}
+        visibility={visibility}
+        onVisibilityChange={setVisibility}
         // Leaving the screen discards the captured receipt; nothing is persisted until "Salvar compra".
         onCancel={goBackOrHome}
       />
@@ -345,12 +351,16 @@ function ReviewStep({
   error,
   onSave,
   onCancel,
+  visibility,
+  onVisibilityChange,
 }: {
   receipt: Receipt;
   saving: boolean;
   error: unknown;
   onSave: () => void;
   onCancel: () => void;
+  visibility: Visibility;
+  onVisibilityChange: (value: Visibility) => void;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -392,6 +402,20 @@ function ReviewStep({
             </Text>
           </View>
           <Price value={receipt.totalAmount} size="lg" />
+        </View>
+
+        <View className="gap-2 rounded-xl border border-border bg-card p-4">
+          <Text className="font-sans-medium text-sm text-foreground">Quem vê esta compra</Text>
+          <Segmented
+            options={VISIBILITY_OPTIONS}
+            value={visibility}
+            onChange={onVisibilityChange}
+          />
+          <Text className="text-xs text-muted-foreground">
+            {visibility === 'FAMILY'
+              ? 'Entra no histórico da família.'
+              : 'Fica só no seu histórico; a família não vê a compra. Os preços continuam ajudando a comparação de todo mundo.'}
+          </Text>
         </View>
 
         {receipt.warnings.length > 0 ? (

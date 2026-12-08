@@ -58,6 +58,11 @@ export default function PurchaseDetailScreen() {
             {formatStoreAddress(store) ?? `CNPJ ${formatCnpj(store.cnpj)}`}
           </Text>
         ) : null}
+        {purchase.data?.visibility === 'PERSONAL' ? (
+          <View className="pt-1">
+            <Badge tone="neutral">Compra pessoal · só você vê</Badge>
+          </View>
+        ) : null}
         {imported === 'new' ? (
           <View className="pt-1">
             <Badge tone="primary">Compra salva</Badge>

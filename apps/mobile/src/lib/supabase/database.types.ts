@@ -205,6 +205,7 @@ export type Database = {
           source: string;
           store_id: string;
           total_amount: number;
+          visibility: string;
         };
         ComputedFields: never;
         Insert: {
@@ -224,6 +225,7 @@ export type Database = {
           source: string;
           store_id: string;
           total_amount: number;
+          visibility?: string;
         };
         Update: {
           access_key?: string;
@@ -242,6 +244,7 @@ export type Database = {
           source?: string;
           store_id?: string;
           total_amount?: number;
+          visibility?: string;
         };
         Relationships: [
           {
@@ -360,6 +363,9 @@ export type Database = {
           created_by: string | null;
           gtin: string | null;
           id: string;
+          image_path: string | null;
+          image_updated_at: string | null;
+          image_updated_by: string | null;
           name: string;
           normalized_name: string;
           package_quantity: number | null;
@@ -375,6 +381,9 @@ export type Database = {
           created_by?: string | null;
           gtin?: string | null;
           id?: string;
+          image_path?: string | null;
+          image_updated_at?: string | null;
+          image_updated_by?: string | null;
           name: string;
           normalized_name: string;
           package_quantity?: number | null;
@@ -389,6 +398,9 @@ export type Database = {
           created_by?: string | null;
           gtin?: string | null;
           id?: string;
+          image_path?: string | null;
+          image_updated_at?: string | null;
+          image_updated_by?: string | null;
           name?: string;
           normalized_name?: string;
           package_quantity?: number | null;
@@ -484,6 +496,7 @@ export type Database = {
           id: string;
           name: string;
           updated_at: string;
+          visibility: string;
         };
         ComputedFields: never;
         Insert: {
@@ -494,6 +507,7 @@ export type Database = {
           id?: string;
           name: string;
           updated_at?: string;
+          visibility?: string;
         };
         Update: {
           archived_at?: string | null;
@@ -503,6 +517,7 @@ export type Database = {
           id?: string;
           name?: string;
           updated_at?: string;
+          visibility?: string;
         };
         Relationships: [
           {
@@ -617,6 +632,7 @@ export type Database = {
           base_unit_price: number;
           observed_at: string;
           product_id: string;
+          product_image_path: string | null;
           product_name: string;
           product_package_quantity: number | null;
           product_package_unit: string | null;
@@ -684,7 +700,24 @@ export type Database = {
       household_summary: { Args: { p_household_id: string }; Returns: Json };
       import_invoice: { Args: { p: Json }; Returns: Json };
       join_household: { Args: { p_code: string }; Returns: string };
+      leave_household: { Args: { p_household_id: string }; Returns: string };
       product_stats: { Args: { p_days?: number; p_product_id: string }; Returns: Json };
+      rename_household: {
+        Args: { p_household_id: string; p_name: string };
+        Returns: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          name: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'households';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       rename_store: {
         Args: { p_display_name: string; p_store_id: string };
         Returns: {
@@ -707,6 +740,32 @@ export type Database = {
         SetofOptions: {
           from: '*';
           to: 'stores';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      set_product_image: {
+        Args: { p_path: string; p_product_id: string };
+        Returns: {
+          base_quantity: number | null;
+          base_unit: string | null;
+          created_at: string;
+          created_by: string | null;
+          gtin: string | null;
+          id: string;
+          image_path: string | null;
+          image_updated_at: string | null;
+          image_updated_by: string | null;
+          name: string;
+          normalized_name: string;
+          package_quantity: number | null;
+          package_unit: string | null;
+          updated_at: string;
+          variant: string | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'products';
           isOneToOne: true;
           isSetofReturn: false;
         };

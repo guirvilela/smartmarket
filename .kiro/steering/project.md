@@ -79,10 +79,14 @@ as células desse painel e qualquer número de 11 dígitos com DV de CPF; detalh
 - Backend: Supabase (PostgreSQL 17 gerenciado, Auth, Storage). Migrações em `supabase/migrations`
   (9 arquivos: extensões e helpers no schema `private`; identidade e famílias; lojas e catálogo; compras e
   preços; listas; bucket; view de preços por loja com nome/embalagem + `household_stores`; sugestões de
-  lista; apelido de supermercado + papel admin). Funções públicas: `import_invoice(jsonb)`, `product_stats`,
+  lista; apelido de supermercado + papel admin; uma família por pessoa + visibilidade pessoal/família +
+  fotos de produto; documentos seguem a nota). Funções públicas: `import_invoice(jsonb)`, `product_stats`,
   `household_summary`, `household_stores` (nome exibido + endereço), `compare_shopping_list`,
-  `suggest_list_products`, `rename_store` (só admin), `create_household_invite`, `join_household`,
-  `enrich_store`. **Nome de supermercado** = `coalesce(display_name, trade_name, legal_name)` em todas as
+  `suggest_list_products`, `rename_store` (só admin), `create_household_invite` (só o owner, família com
+  nome), `join_household` (leva compras/listas junto e apaga a família vazia), `leave_household`,
+  `rename_household`, `set_product_image`, `enrich_store`. `invoices.visibility` e
+  `shopping_lists.visibility` ('FAMILY' | 'PERSONAL'): RLS esconde o que é pessoal dos outros membros
+  (`private.can_see_invoice`/`can_see_list`); `import_invoice` lê `visibility` do payload. **Nome de supermercado** = `coalesce(display_name, trade_name, legal_name)` em todas as
   funções/views; `display_name` é o apelido definido por um admin (`profiles.role = 'admin'`; o membro só
   pode alterar `display_name` do próprio perfil, nunca `role`, por privilégio de coluna). No app:
   `storeDisplayName`/`presentStoreName`/`formatStoreAddress` em `features/stores/naming.ts`. View
@@ -165,6 +169,20 @@ Concluído e no GitHub:
   compras carregadas (`features/purchases/spending.ts`, testado). Não dependem do papel admin.
 - Toda saída de tela usa `goBackOrHome`/`goHome` (`lib/navigation.ts`): quando não há histórico (deep
   link, reload em desenvolvimento) vai para o Início em vez de disparar "GO_BACK was not handled".
+- 08/12: **uma família por pessoa**. O bug "digitei o código e nada mudou" era o `join_household` antigo
+  mantendo a família própria quando ela tinha compras, e o app mostrando a primeira associação. Agora
+  entrar leva compras/listas junto; a tela Conta mostra membros com papel (Administrador/Membro), convite só
+  para o administrador (exige nome da família; sheet pede o nome e gera o código), "Entrar em uma família"
+  só quando a pessoa está sozinha, "Sair da família" para membros, "Remover" para o administrador. Dados do
+  Guilherme corrigidos à mão: ele é **membro** da família da Juju (ju@gmail.com, administradora), com as 4
+  compras movidas; a família antiga foi apagada. Conta de teste criada no emulador: teste1@example.com /
+  teste1234 (família "Familia Teste").
+- 08/12: compras e listas **pessoais** ("Só minha") escolhidas ao salvar a nota (revisão) e ao criar a lista;
+  Histórico com filtro Família | Pessoal (gasto do mês e gráficos seguem o filtro, calculados no app a
+  partir de `usePurchases`; `household_summary` deixou de ser usado). **Fotos de produto** (expo-image-picker +
+  expo-image-manipulator + expo-image, todos no Expo Go): tela do produto tem "Adicionar foto"
+  (câmera/galeria), admin troca/remove; miniaturas na tela do supermercado. **Aparência** (Automático/Claro/
+  Escuro) em Conta, persistida em AsyncStorage via `features/settings/appearance.tsx`.
 - Testes de componente funcionam (`@testing-library/react-native` 14: `render`/`fireEvent` são
   **assíncronos**, sempre `await`); `lucide-react-native` é mockado em `jest.setup.js` (o barrel ESM
   com ~1.600 ícones travava o Jest por minutos).
@@ -208,6 +226,8 @@ existente: `rm` antes de `cp`).
 - O Metro (`expo start`) morre de vez em quando com `Error: kill ENOSYS` (bug do CLI no Windows); reiniciar com
   o comando abaixo e reabrir o app. Cuidado ao testar por `adb input tap` no carrinho: os toques removeram
   itens reais da lista do Guilherme (restaurados via SQL).
+- Emulador: se o boot a frio ficar sem internet (DNS), iniciar com `emulator -avd Pixel_2 -dns-server
+  8.8.8.8,1.1.1.1`. O Expo Go perde a sessão quando o emulador é recriado; logar com a conta de teste.
 - Emulador: `adb reverse tcp:8081 tcp:8081`, Metro com `npx expo start --port 8081` (não usar `CI=1`, desliga
   o reload) e abrir `exp://127.0.0.1:8081` no Expo Go; deep link da importação:
   `exp://127.0.0.1:8081/--/import?qr=<url do QR codificada>`. Screenshots: `adb exec-out screencap -p`.

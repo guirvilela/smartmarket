@@ -1,5 +1,6 @@
 import {
   monthlySpending,
+  purchasesInScope,
   spendingByStore,
   windowStart,
   type SpendingSource,
@@ -53,5 +54,23 @@ describe('spendingByStore', () => {
 
   it('returns an empty list without purchases', () => {
     expect(spendingByStore([], windowStart(6, now))).toEqual([]);
+  });
+});
+
+describe('purchasesInScope', () => {
+  const rows = [
+    { id: 'a', visibility: 'FAMILY', imported_by: 'me' },
+    { id: 'b', visibility: 'PERSONAL', imported_by: 'me' },
+    { id: 'c', visibility: 'FAMILY', imported_by: 'other' },
+    { id: 'd', visibility: 'PERSONAL', imported_by: 'other' }, // never returned by the database, kept out anyway
+  ];
+
+  it('keeps shared purchases for the family scope', () => {
+    expect(purchasesInScope(rows, 'FAMILY', 'me').map((r) => r.id)).toEqual(['a', 'c']);
+  });
+
+  it('keeps only the viewer\'s private purchases for the personal scope', () => {
+    expect(purchasesInScope(rows, 'PERSONAL', 'me').map((r) => r.id)).toEqual(['b']);
+    expect(purchasesInScope(rows, 'PERSONAL', null)).toEqual([]);
   });
 });

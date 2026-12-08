@@ -90,7 +90,11 @@ export default function ShoppingListScreen() {
 
   return (
     <DetailScreen>
-      <HeroHeader eyebrow="Lista de compras" title={list.data?.name ?? 'Lista'}>
+      <HeroHeader
+        eyebrow={
+          list.data?.visibility === 'PERSONAL' ? 'Lista de compras · só sua' : 'Lista de compras'
+        }
+        title={list.data?.name ?? 'Lista'}>
         {list.data ? (
           <Text className="text-sm text-muted-foreground">
             {items.length === 0

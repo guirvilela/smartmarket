@@ -4,33 +4,56 @@ import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarChart } from '@/components/bar-chart';
-import { EmptyState, ErrorNote, Loading } from '@/components/feedback';
+import { Badge, EmptyState, ErrorNote, Loading } from '@/components/feedback';
 import { Price } from '@/components/price';
 import { Screen } from '@/components/screen';
+import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { useCurrentHousehold, useHouseholdSummary } from '@/features/households/api';
+import { useAuthSession } from '@/features/auth/auth-session';
+import { useCurrentHousehold } from '@/features/households/api';
 import { usePurchases, type PurchaseListEntry } from '@/features/purchases/api';
-import { monthlySpending, spendingByStore, windowStart } from '@/features/purchases/spending';
+import {
+  monthlySpending,
+  purchasesInScope,
+  spendingByStore,
+  windowStart,
+  type Scope,
+} from '@/features/purchases/spending';
 import { presentStoreName, storeDisplayName } from '@/features/stores/naming';
-import { formatCurrency, formatCurrencyCompact, formatDate, monthName, titleCase } from '@/lib/format';
+import {
+  formatCurrency,
+  formatCurrencyCompact,
+  formatDate,
+  monthName,
+  titleCase,
+} from '@/lib/format';
 
 const CHART_MONTHS = 6;
+const SCOPE_OPTIONS: { value: Scope; label: string }[] = [
+  { value: 'FAMILY', label: 'Família' },
+  { value: 'PERSONAL', label: 'Pessoal' },
+];
 
 export default function PurchasesScreen() {
   const insets = useSafeAreaInsets();
+  const { user } = useAuthSession();
   const { household } = useCurrentHousehold();
   const purchases = usePurchases(household?.id ?? null, 200);
-  const summary = useHouseholdSummary(household?.id ?? null);
+  const [scope, setScope] = React.useState<Scope>('FAMILY');
 
-  const months = React.useMemo(
-    () => monthlySpending(purchases.data ?? [], CHART_MONTHS),
-    [purchases.data]
+  // "Família" is what everyone in the household sees; "Pessoal" is what only this person imported as
+  // private. The database already hides other people's personal purchases, so this is a view filter.
+  const visible = React.useMemo(
+    () => purchasesInScope(purchases.data ?? [], scope, user?.id ?? null),
+    [purchases.data, scope, user?.id]
   );
+  const months = React.useMemo(() => monthlySpending(visible, CHART_MONTHS), [visible]);
   const byStore = React.useMemo(
-    () => spendingByStore(purchases.data ?? [], windowStart(CHART_MONTHS)),
-    [purchases.data]
+    () => spendingByStore(visible, windowStart(CHART_MONTHS)),
+    [visible]
   );
+  const currentMonth = months[months.length - 1];
   const hasSpending = months.some((month) => month.total > 0);
 
   const header = (
@@ -42,17 +65,21 @@ export default function PurchasesScreen() {
         </Text>
       </View>
 
-      {household ? (
+      <Segmented options={SCOPE_OPTIONS} value={scope} onChange={setScope} />
+
+      {household && currentMonth ? (
         <View className="flex-row items-end justify-between rounded-xl border border-border bg-card p-4">
           <View className="gap-0.5">
             <Text className="text-sm text-muted-foreground">Gasto em {monthName()}</Text>
             <Text className="text-xs text-muted-foreground">
-              {summary.data?.month_invoices
-                ? `${summary.data.month_invoices} ${summary.data.month_invoices === 1 ? 'compra' : 'compras'} · ${household.name}`
-                : household.name}
+              {currentMonth.purchases > 0
+                ? `${currentMonth.purchases} ${currentMonth.purchases === 1 ? 'compra' : 'compras'} · ${scope === 'FAMILY' ? household.name : 'só suas'}`
+                : scope === 'FAMILY'
+                  ? household.name
+                  : 'Nenhuma compra pessoal este mês'}
             </Text>
           </View>
-          <Price value={summary.data?.month_total ?? 0} size="lg" />
+          <Price value={currentMonth.total} size="lg" />
         </View>
       ) : null}
 
@@ -93,7 +120,9 @@ export default function PurchasesScreen() {
                 accessibilityRole="button"
                 className="gap-1.5">
                 <View className="flex-row items-baseline justify-between gap-3">
-                  <Text className="flex-1 font-sans-medium text-sm text-foreground" numberOfLines={1}>
+                  <Text
+                    className="flex-1 font-sans-medium text-sm text-foreground"
+                    numberOfLines={1}>
                     {presentStoreName(store.storeName)}
                   </Text>
                   <Text
@@ -121,8 +150,10 @@ export default function PurchasesScreen() {
       {purchases.error ? (
         <ErrorNote error={purchases.error} onRetry={() => purchases.refetch()} />
       ) : null}
-      {purchases.data && purchases.data.length > 0 ? (
-        <Text className="px-1 font-sans-semibold text-lg text-foreground">Compras</Text>
+      {visible.length > 0 ? (
+        <Text className="px-1 font-sans-semibold text-lg text-foreground">
+          {scope === 'FAMILY' ? 'Compras da família' : 'Suas compras pessoais'}
+        </Text>
       ) : null}
     </View>
   );
@@ -130,7 +161,7 @@ export default function PurchasesScreen() {
   return (
     <Screen scroll={false} className="px-0">
       <FlatList
-        data={purchases.data ?? []}
+        data={visible}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{
           paddingHorizontal: 20,
@@ -144,8 +175,12 @@ export default function PurchasesScreen() {
         ListEmptyComponent={
           purchases.data ? (
             <EmptyState
-              title="Nenhuma compra ainda."
-              description="Escaneie o QR Code do cupom fiscal para registrar a primeira."
+              title={scope === 'FAMILY' ? 'Nenhuma compra ainda.' : 'Nenhuma compra pessoal.'}
+              description={
+                scope === 'FAMILY'
+                  ? 'Escaneie o QR Code do cupom fiscal para registrar a primeira.'
+                  : 'Ao salvar uma nota, escolha "Só minha" para ela aparecer aqui e ficar fora do histórico da família.'
+              }
               action={
                 <Button onPress={() => router.push('/scanner')}>
                   <Text>Escanear nota</Text>
@@ -168,7 +203,10 @@ function PurchaseCard({ purchase }: { purchase: PurchaseListEntry }) {
       className="flex-row items-center gap-4 rounded-xl border border-border bg-card p-4 active:bg-accent"
       accessibilityRole="button">
       <View className="flex-1 gap-0.5">
-        <Text className="font-sans-semibold text-base text-foreground">{storeName}</Text>
+        <View className="flex-row items-center gap-2">
+          <Text className="font-sans-semibold text-base text-foreground">{storeName}</Text>
+          {purchase.visibility === 'PERSONAL' ? <Badge tone="neutral">pessoal</Badge> : null}
+        </View>
         <Text className="text-sm text-muted-foreground">
           {formatDate(purchase.issued_at, 'weekday')}
           {place}
