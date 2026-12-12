@@ -93,10 +93,14 @@ const PORTALS: Record<Uf, Omit<UfPortal, 'uf'>> = {
   RS: p('https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx'),
   SC: p('https://sat.sef.sc.gov.br/nfce/consulta', 'https://hom.sat.sef.sc.gov.br/nfce/consulta'),
   SE: p('http://www.nfce.se.gov.br/nfce/qrcode', 'http://www.hom.nfe.se.gov.br/nfce/qrcode'),
-  SP: p(
-    'https://www.nfce.fazenda.sp.gov.br/qrcode',
-    'https://www.homologacao.nfce.fazenda.sp.gov.br/qrcode'
-  ),
+  // The QR Code printed on SP receipts opens this page directly, with no human verification.
+  SP: {
+    ...p(
+      'https://www.nfce.fazenda.sp.gov.br/NFCeConsultaPublica/Paginas/ConsultaQRCode.aspx',
+      'https://www.homologacao.nfce.fazenda.sp.gov.br/qrcode'
+    ),
+    htmlImportSupported: true,
+  },
   TO: p('http://www.sefaz.to.gov.br/nfce/qrcode', 'http://homologacao.sefaz.to.gov.br/nfce/qrcode'),
 };
 

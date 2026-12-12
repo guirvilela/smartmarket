@@ -74,7 +74,7 @@ describe('WebView capture messages', () => {
   });
 
   it('injected script looks for the receipt table, submits only after the challenge token exists, and ends with a boolean', () => {
-    expect(RECEIPT_CAPTURE_SCRIPT).toContain("document.querySelector('#myTable')");
+    expect(RECEIPT_CAPTURE_SCRIPT).toContain("document.querySelector('#myTable, #tabResult')");
     expect(RECEIPT_CAPTURE_SCRIPT).toContain('cf-turnstile-response');
     expect(RECEIPT_CAPTURE_SCRIPT).toContain('button && challengeToken()');
     expect(RECEIPT_CAPTURE_SCRIPT).toContain('__smartComprasFullPage');

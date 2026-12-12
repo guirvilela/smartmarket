@@ -39,8 +39,20 @@ describe('UF portals', () => {
     expect(recognizesHost(mg, null)).toBe(false);
   });
 
+  it('São Paulo supports assisted HTML import on the page the QR Code opens', () => {
+    const sp = portalOf('SP');
+    expect(sp.htmlImportSupported).toBe(true);
+    expect(importMethods(sp)).toEqual(['ASSISTED_WEBVIEW', 'XML_UPLOAD', 'MANUAL']);
+    expect(recognizesHost(sp, 'www.nfce.fazenda.sp.gov.br')).toBe(true);
+    expect(
+      consultationUrl(sp, 'PRODUCTION', '35261261412110029641650530000550101747047628|2|1|1|ab')
+    ).toMatch(
+      /^https:\/\/www\.nfce\.fazenda\.sp\.gov\.br\/NFCeConsultaPublica\/Paginas\/ConsultaQRCode\.aspx\?p=3526/
+    );
+  });
+
   it('UFs without an HTML parser offer XML and manual import', () => {
-    expect(importMethods(portalOf('SP'))).toEqual(['XML_UPLOAD', 'MANUAL']);
+    expect(importMethods(portalOf('RJ'))).toEqual(['XML_UPLOAD', 'MANUAL']);
   });
 
   it('builds the consultation URL on the official host with an encoded payload', () => {

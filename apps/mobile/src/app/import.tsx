@@ -17,8 +17,8 @@ import {
   consultationUrl,
   FiscalError,
   isAllowedNavigation,
-  parseMgReceiptHtml,
   parseNfceQrCode,
+  parseReceiptHtml,
   portalOf,
   UF_NAMES,
   WEBVIEW_ORIGIN_WHITELIST,
@@ -130,7 +130,9 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
       if (!message) return;
       if (message.type === RECEIPT_CAPTURE_MESSAGE) {
         try {
-          const receipt = parseMgReceiptHtml(message.html, { expectedAccessKey: qrCode.accessKey });
+          const receipt = parseReceiptHtml(qrCode.accessKey.uf, message.html, {
+            expectedAccessKey: qrCode.accessKey,
+          });
           setStep({ kind: 'review', receipt, html: message.html });
         } catch (error) {
           if (error instanceof FiscalError && error.code === 'HTML_NOT_A_RECEIPT') {

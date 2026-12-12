@@ -104,7 +104,7 @@ export const RECEIPT_CAPTURE_SCRIPT = `
     };
   };
   var tick = function () {
-    var table = document.querySelector('#myTable');
+    var table = document.querySelector('#myTable, #tabResult');
     if (table && table.querySelector('tr')) {
       post({ type: '${RECEIPT_CAPTURE_MESSAGE}', html: document.documentElement.outerHTML });
       return true;
