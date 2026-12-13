@@ -3,6 +3,7 @@ import {
   parseNfceQrCode,
   parseReceiptHtml,
   parseSpReceiptHtml,
+  redactPersonalData,
 } from '@/features/fiscal';
 
 import REAL_RECEIPT_HTML from '../__fixtures__/sp-real-receipt.html';
@@ -111,6 +112,30 @@ describe('parseSpReceiptHtml', () => {
       '<strong>CPF: 123.456.789-09</strong>'
     );
     expect(parseSpReceiptHtml(html).consumerIdentified).toBe(true);
+  });
+
+  it('treats an unrecognised consumer section as identified, and finds a CPF when the heading is gone', () => {
+    const named = REAL_RECEIPT_HTML.replace(
+      '<strong>Consumidor não identificado</strong>',
+      '<strong>FULANO DE TAL</strong>'
+    );
+    expect(parseSpReceiptHtml(named).consumerIdentified).toBe(true);
+    const noHeading = REAL_RECEIPT_HTML.replace(
+      '<h4>Consumidor</h4>',
+      '<h4>Comprador</h4>'
+    ).replace('<strong>Consumidor não identificado</strong>', 'CPF: 123.456.789-09');
+    expect(parseSpReceiptHtml(noHeading).consumerIdentified).toBe(true);
+  });
+
+  it('wipes the identified consumer list of a São Paulo page before storage', () => {
+    const identified = REAL_RECEIPT_HTML.replace(
+      '<strong>Consumidor não identificado</strong>',
+      '<strong>CPF: 123.456.789-09</strong> FULANO DE TAL'
+    );
+    const stored = redactPersonalData(identified);
+    expect(stored).not.toContain('FULANO');
+    expect(stored).not.toContain('123.456.789-09');
+    expect(redactPersonalData(REAL_RECEIPT_HTML)).toContain('Consumidor não identificado');
   });
 
   it('refuses a total that does not match the items', () => {

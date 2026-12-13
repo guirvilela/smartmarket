@@ -31,9 +31,8 @@ export interface ParseSpReceiptOptions {
 
 const EMISSION = /Emiss[ãa]o\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/i;
 const ITEM_CODE = /\(\s*C[óo]digo\s*:\s*([^)]+?)\s*\)/i;
-const PERSON_DOCUMENT =
-  /(?:^|\D)(\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)/;
 const UF_CODE = /^[A-Z]{2}$/;
+const CPF_LABELED = /CPF\s*:?\s*\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/i;
 
 export function parseSpReceiptHtml(html: string, options: ParseSpReceiptOptions = {}): Receipt {
   const root = parse(html, { blockTextElements: { script: false, style: false } });
@@ -222,9 +221,16 @@ function parseEmission(pageText: string): string | null {
 /** "Consumidor não identificado" is the anonymous case; any CPF/CNPJ in that section means identified. */
 function detectConsumer(root: HTMLElement): boolean {
   const heading = root.querySelectorAll('h4').find((h) => /^Consumidor$/i.test(h.text.trim()));
-  const section = normalizeWhitespace(heading?.parentNode?.text ?? '');
-  if (!section || /n[ãa]o\s+identificado/i.test(section)) return false;
-  return PERSON_DOCUMENT.test(section);
+  if (!heading) {
+    // Layout changed: fail safe by looking for a CPF printed anywhere on the page.
+    return CPF_LABELED.test(normalizeWhitespace(root.text));
+  }
+  const section = normalizeWhitespace(heading.parentNode?.text ?? '')
+    .replace(/^Consumidor/i, '')
+    .trim();
+  if (section.length === 0 || /n[ãa]o\s+identificado/i.test(section)) return false;
+  // Anything other than "not identified" counts as identified, even without a recognisable document.
+  return true;
 }
 
 function normalizeWhitespace(text: string): string {

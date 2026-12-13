@@ -19,6 +19,9 @@ const CONSUMER_HEADING = />\s*Consumidor\s*<\/(?:h[1-6]|strong|b|th|legend|label
 const CONSUMER_PANEL_LENGTH = 2500;
 const TABLE_CELL = /(<td\b[^>]*>)[\s\S]*?(<\/td>)/gi;
 const NEXT_SECTION = /<h[1-6]\b/i;
+/** SP portal: <h4>Consumidor</h4><ul><li>buyer data</li></ul>; everything in the list is buyer data. */
+const SP_CONSUMER_LIST = /(<h4\b[^>]*>\s*Consumidor\s*<\/h4>\s*<ul\b[^>]*>)([\s\S]*?)(<\/ul>)/gi;
+const NOT_IDENTIFIED = /n[ãa]o\s+identificado/i;
 
 const CPF_AFTER_LABEL = /(CPF\s*:?\s*)(\d{11}|\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?!\d)/gi;
 /** Formatted CPF not embedded in a longer fiscal number (MG prints the access key as 000.728.458-14…). */
@@ -33,7 +36,7 @@ const CONSUMER_BLOCK_LENGTH = 600;
 const NAME_IN_BLOCK = /((?:Nome|Destinat[áa]rio|Raz[ãa]o Social)\s*:\s*)[^<\n]{1,120}/gi;
 
 export function redactPersonalData(html: string): string {
-  return redactConsumerNames(redactConsumerPanels(html))
+  return redactConsumerNames(redactConsumerList(redactConsumerPanels(html)))
     .replace(CPF_AFTER_LABEL, `$1${REDACTED}`)
     .replace(CPF_FORMATTED, `$1${REDACTED}`)
     .replace(ELEVEN_DIGITS, (match, prefix: string, digits: string) =>
@@ -59,6 +62,13 @@ function redactConsumerPanels(html: string): string {
       window.slice(tableEnd)
     );
   });
+}
+
+/** SP layout: the list under the "Consumidor" heading is wiped unless it says the buyer is not identified. */
+function redactConsumerList(html: string): string {
+  return html.replace(SP_CONSUMER_LIST, (match, open: string, inner: string, close: string) =>
+    NOT_IDENTIFIED.test(inner) ? match : `${open}<li>${REDACTED}</li>${close}`
+  );
 }
 
 /** "Nome: ..." lines that appear shortly after the word "Consumidor" belong to the buyer. */

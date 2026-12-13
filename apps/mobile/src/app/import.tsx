@@ -155,7 +155,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
         receipt,
         qrCode,
         documentHtml: html,
-        source: 'HTML_MG',
+        source: qrCode.accessKey.uf === 'SP' ? 'HTML_SP' : 'HTML_MG',
         visibility,
       });
       setStep(
