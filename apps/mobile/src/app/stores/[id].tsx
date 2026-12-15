@@ -38,7 +38,8 @@ import {
   type ShoppingListWithCount,
 } from '@/features/lists/api';
 import { priceListAtStore, type PricedListItem } from '@/features/lists/store-pricing';
-import { useRenameStore, useStore, useStorePrices } from '@/features/stores/api';
+import { storeCategoryLabel } from '@/features/stores/categories';
+import { useEnrichStore, useRenameStore, useStore, useStorePrices } from '@/features/stores/api';
 import { formatStoreAddress, storeDisplayName, storeLegalLine } from '@/features/stores/naming';
 import { formatCurrency, formatDate, formatQuantity, titleCase } from '@/lib/format';
 import type { ProductLatestStorePriceRow, ShoppingListItemRow } from '@/lib/supabase/types';
@@ -48,8 +49,9 @@ const INITIAL_ROWS = 40;
 const CART_BUTTON_SIZE = 56;
 
 /**
- * One supermarket: its latest price for every product seen there. Tapping a product opens the actions
- * (add to a list, price history); the shopping list lives behind the cart button in the corner.
+ * One establishment (supermarket, pharmacy…): its latest price for every product seen there. Tapping a
+ * product opens the actions (add to a list, price history); the shopping list lives behind the cart
+ * button in the corner.
  */
 export default function StoreScreen() {
   const { id, list: listParam } = useLocalSearchParams<{ id: string; list?: string }>();
@@ -59,6 +61,20 @@ export default function StoreScreen() {
   const store = useStore(storeId);
   const prices = useStorePrices(storeId);
   const lists = useShoppingLists(household?.id ?? null);
+  const enrichStore = useEnrichStore();
+
+  // Best-effort, once per store: BrasilAPI fills in the address/category the receipt didn't carry.
+  // Silent on failure (offline, rate limit…) — nothing here should interrupt browsing the store.
+  const enrichedRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!store.data || store.data.enriched_at || enrichedRef.current === store.data.id) return;
+    enrichedRef.current = store.data.id;
+    enrichStore.mutate(
+      { cnpj: store.data.cnpj },
+      { onError: () => console.warn('Falha ao enriquecer estabelecimento (BrasilAPI indisponível).') }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- enrichStore is stable from useMutation.
+  }, [store.data]);
 
   const [chosenListId, setChosenListId] = React.useState<string | null>(null);
   const cartListId = pickListId(lists.data, chosenListId, listParam ?? null);
@@ -132,7 +148,7 @@ export default function StoreScreen() {
           ) : null}
         </>
       }>
-      <HeroHeader eyebrow="Supermercado" title={storeDisplayName(store.data)}>
+      <HeroHeader eyebrow={storeCategoryLabel(store.data?.category)} title={storeDisplayName(store.data)}>
         {store.isPending ? <Loading /> : null}
         {store.error ? <ErrorNote error={store.error} onRetry={() => store.refetch()} /> : null}
         {store.data ? (

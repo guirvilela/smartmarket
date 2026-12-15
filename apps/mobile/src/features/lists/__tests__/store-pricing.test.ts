@@ -31,6 +31,8 @@ function price(product_id: string, unit_price: number): ProductLatestStorePriceR
     product_package_quantity: null,
     product_package_unit: null,
     product_image_path: null,
+    store_uf: null,
+    store_category: null,
   };
 }
 

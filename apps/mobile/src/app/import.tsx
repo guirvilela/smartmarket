@@ -16,12 +16,14 @@ import { Text } from '@/components/ui/text';
 import {
   consultationUrl,
   FiscalError,
+  htmlSourceOf,
   isAllowedNavigation,
   parseNfceQrCode,
   parseReceiptHtml,
   portalOf,
   UF_NAMES,
   WEBVIEW_ORIGIN_WHITELIST,
+  type HtmlInvoiceSource,
   type NfceQrCode,
   type Receipt,
 } from '@/features/fiscal';
@@ -55,7 +57,7 @@ type LoadRequest = WebViewNavigation & { isTopFrame?: boolean };
 
 type Step =
   | { kind: 'portal' }
-  | { kind: 'review'; receipt: Receipt; html: string }
+  | { kind: 'review'; receipt: Receipt; html: string; source: HtmlInvoiceSource }
   | { kind: 'saved'; invoiceId: string; receipt: Receipt }
   /** The receipt is already in the system; `invoiceId` is known only when it belongs to this household. */
   | { kind: 'duplicate'; invoiceId: string | null }
@@ -133,7 +135,9 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
           const receipt = parseReceiptHtml(qrCode.accessKey.uf, message.html, {
             expectedAccessKey: qrCode.accessKey,
           });
-          setStep({ kind: 'review', receipt, html: message.html });
+          // parseReceiptHtml above already rejects UFs without a parser, so this UF always has a source.
+          const source = htmlSourceOf(qrCode.accessKey.uf)!;
+          setStep({ kind: 'review', receipt, html: message.html, source });
         } catch (error) {
           if (error instanceof FiscalError && error.code === 'HTML_NOT_A_RECEIPT') {
             return; // The page is not showing the receipt yet; keep waiting.
@@ -147,7 +151,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
     [qrCode]
   );
 
-  async function save(receipt: Receipt, html: string) {
+  async function save(receipt: Receipt, html: string, source: HtmlInvoiceSource) {
     if (!household) return;
     try {
       const result = await importReceipt.mutateAsync({
@@ -155,7 +159,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
         receipt,
         qrCode,
         documentHtml: html,
-        source: qrCode.accessKey.uf === 'SP' ? 'HTML_SP' : 'HTML_MG',
+        source,
         visibility,
       });
       setStep(
@@ -221,7 +225,7 @@ function ImportFlow({ qrCode }: { qrCode: NfceQrCode }) {
         receipt={step.receipt}
         saving={importReceipt.isPending}
         error={importReceipt.error}
-        onSave={() => save(step.receipt, step.html)}
+        onSave={() => save(step.receipt, step.html, step.source)}
         visibility={visibility}
         onVisibilityChange={setVisibility}
         // Leaving the screen discards the captured receipt; nothing is persisted until "Salvar compra".

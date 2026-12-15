@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import * as React from 'react';
 import { FlatList, Pressable, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarChart } from '@/components/bar-chart';
@@ -28,6 +29,9 @@ import {
   monthName,
   titleCase,
 } from '@/lib/format';
+import { ENTRANCE_STAGGER_MS, usePressScale } from '@/lib/motion';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const CHART_MONTHS = 6;
 const SCOPE_OPTIONS: { value: Scope; label: string }[] = [
@@ -218,7 +222,7 @@ export default function PurchasesScreen() {
           gap: 10,
         }}
         ListHeaderComponent={header}
-        renderItem={({ item }) => <PurchaseCard purchase={item} />}
+        renderItem={({ item, index }) => <PurchaseCard purchase={item} index={index} />}
         refreshing={purchases.isRefetching}
         onRefresh={() => purchases.refetch()}
         ListEmptyComponent={
@@ -243,11 +247,16 @@ export default function PurchasesScreen() {
   );
 }
 
-function PurchaseCard({ purchase }: { purchase: PurchaseListEntry }) {
+function PurchaseCard({ purchase, index }: { purchase: PurchaseListEntry; index: number }) {
   const storeName = storeDisplayName(purchase.stores);
   const place = purchase.stores?.city ? ` · ${titleCase(purchase.stores.city)}` : '';
+  const press = usePressScale({ haptic: true });
   return (
-    <Pressable
+    <AnimatedPressable
+      entering={FadeInDown.delay(Math.min(index, 6) * ENTRANCE_STAGGER_MS).duration(220)}
+      style={press.style}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={() => router.push({ pathname: '/purchases/[id]', params: { id: purchase.id } })}
       className="flex-row items-center gap-4 rounded-xl border border-border bg-card p-4 active:bg-accent"
       accessibilityRole="button">
@@ -265,6 +274,6 @@ function PurchaseCard({ purchase }: { purchase: PurchaseListEntry }) {
         </Text>
       </View>
       <Price value={purchase.total_amount} size="md" />
-    </Pressable>
+    </AnimatedPressable>
   );
 }

@@ -1,7 +1,11 @@
 import { TextClassContext } from '@/components/ui/text';
+import { usePressScale } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Platform, Pressable } from 'react-native';
+import Animated from 'react-native-reanimated';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const buttonVariants = cva(
   cn(
@@ -92,11 +96,22 @@ type ButtonProps = React.ComponentProps<typeof Pressable> &
   React.RefAttributes<typeof Pressable> &
   VariantProps<typeof buttonVariants>;
 
-function Button({ className, variant, size, ...props }: ButtonProps) {
+function Button({ className, variant, size, style, onPressIn, onPressOut, ...props }: ButtonProps) {
+  // "link" and "ghost" read as text/inline actions in this app, not buttons, so they skip the haptic.
+  const press = usePressScale({ haptic: variant !== 'link' && variant !== 'ghost' });
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
-      <Pressable
+      <AnimatedPressable
         className={cn(props.disabled && 'opacity-50', buttonVariants({ variant, size }), className)}
+        style={[press.style, style]}
+        onPressIn={(event) => {
+          press.onPressIn();
+          onPressIn?.(event);
+        }}
+        onPressOut={(event) => {
+          press.onPressOut();
+          onPressOut?.(event);
+        }}
         role="button"
         {...props}
       />

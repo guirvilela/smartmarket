@@ -1,5 +1,6 @@
 import {
   FiscalError,
+  htmlSourceOf,
   parseNfceQrCode,
   parseReceiptHtml,
   parseSpReceiptHtml,
@@ -160,5 +161,16 @@ describe('parseReceiptHtml', () => {
 
   it('refuses UFs without a reader', () => {
     expect(codeOf(() => parseReceiptHtml('RJ', REAL_RECEIPT_HTML))).toBe('HTML_NOT_A_RECEIPT');
+  });
+});
+
+describe('htmlSourceOf', () => {
+  it('returns the invoice source for each UF with an HTML reader', () => {
+    expect(htmlSourceOf('SP')).toBe('HTML_SP');
+    expect(htmlSourceOf('MG')).toBe('HTML_MG');
+  });
+
+  it('returns null for UFs without a reader', () => {
+    expect(htmlSourceOf('RJ')).toBeNull();
   });
 });

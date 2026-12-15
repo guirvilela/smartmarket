@@ -15,9 +15,41 @@ export type InvoiceItemRow = Tables<'invoice_items'>;
 export type PriceRecordRow = Tables<'price_records'>;
 export type ShoppingListRow = Tables<'shopping_lists'>;
 export type ShoppingListItemRow = Tables<'shopping_list_items'>;
-export type ProductLatestStorePriceRow = Views<'product_latest_store_prices'>;
 
-export type InvoiceSource = InvoiceRow['source'];
+/**
+ * The generator marks every column of this view nullable (Postgres doesn't expose NOT NULL through a
+ * `distinct on` + join query); these columns never are in practice, since they come straight from NOT
+ * NULL columns in `price_records`/`products`. `store_name`, `store_city`, `store_category`, `store_uf`,
+ * `product_image_path` and the package columns are genuinely nullable and keep the generated type.
+ */
+export type ProductLatestStorePriceRow = Omit<
+  Views<'product_latest_store_prices'>,
+  | 'product_id'
+  | 'store_id'
+  | 'observed_at'
+  | 'unit'
+  | 'unit_price'
+  | 'unit_price_source'
+  | 'base_unit'
+  | 'base_unit_price'
+  | 'product_name'
+> & {
+  product_id: string;
+  store_id: string;
+  observed_at: string;
+  unit: string;
+  unit_price: number;
+  unit_price_source: string;
+  base_unit: string;
+  base_unit_price: number;
+  product_name: string;
+};
+
+/**
+ * Mirrors the `invoices_source_check` constraint (see supabase/migrations); the column itself is an
+ * untyped `text` in Postgres, so the generated `InvoiceRow['source']` is just `string`.
+ */
+export type InvoiceSource = 'HTML_MG' | 'HTML_SP' | 'XML' | 'MANUAL';
 export type MatchMethod = NonNullable<InvoiceItemRow['match_method']>;
 
 /** Shapes returned by database functions (jsonb), not expressed in the generated types. */

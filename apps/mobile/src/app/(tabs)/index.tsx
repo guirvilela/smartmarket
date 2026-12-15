@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { ChevronRightIcon } from 'lucide-react-native';
+import { ChevronRightIcon, StoreIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Badge, EmptyState, ErrorNote, Loading } from '@/components/feedback';
 import { Price } from '@/components/price';
@@ -22,10 +23,13 @@ import {
   summarizeComparison,
 } from '@/features/lists/comparison';
 import { formatStoreAddress, presentStoreName } from '@/features/stores/naming';
-import { useHouseholdStores } from '@/features/stores/api';
+import { useHouseholdStores, type HouseholdStore } from '@/features/stores/api';
 import { formatCurrency, formatDate } from '@/lib/format';
+import { ENTRANCE_STAGGER_MS, usePressScale } from '@/lib/motion';
 import type { CompareShoppingListRow } from '@/lib/supabase/types';
 import { cn } from '@/lib/utils';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
  * Home: the active shopping list priced at every known supermarket. Stores that have the whole list
@@ -197,6 +201,7 @@ export default function HomeScreen() {
               listId={activeListId}
               best={index === 0 && summary.complete.length > 1}
               reference={summary.reference}
+              index={index}
             />
           ))}
 
@@ -205,13 +210,14 @@ export default function HomeScreen() {
               <Text className="px-1 text-sm text-muted-foreground">
                 Sem todos os itens (não entram no &ldquo;mais barato&rdquo;)
               </Text>
-              {summary.partial.map((row) => (
+              {summary.partial.map((row, index) => (
                 <StoreCard
                   key={row.store_id}
                   row={row}
                   listId={activeListId}
                   best={false}
                   reference={null}
+                  index={summary.complete.length + index}
                 />
               ))}
             </View>
@@ -236,53 +242,13 @@ export default function HomeScreen() {
           <Text className="px-1 font-sans-semibold text-lg text-foreground">Supermercados</Text>
           <View className="overflow-hidden rounded-xl border border-border bg-card">
             {stores.data.map((store, index) => (
-              <Pressable
+              <StoreListRow
                 key={store.store_id}
-                onPress={() =>
-                  router.push({
-                    pathname: '/stores/[id]',
-                    params: { id: store.store_id, list: activeListId ?? '' },
-                  })
-                }
-                className={cn(
-                  'flex-row items-center gap-3 px-4 py-3 active:bg-accent',
-                  index > 0 && 'border-t border-border'
-                )}
-                accessibilityRole="button">
-                <View className="flex-1 gap-0.5">
-                  <Text className="font-sans-medium text-foreground">
-                    {presentStoreName(store.store_name)}
-                  </Text>
-                  {formatStoreAddress({
-                    street: store.store_street,
-                    number: store.store_number,
-                    neighborhood: store.store_neighborhood,
-                    city: store.store_city,
-                    uf: store.store_uf,
-                  }) ? (
-                    <Text className="text-sm text-muted-foreground">
-                      {formatStoreAddress({
-                        street: store.store_street,
-                        number: store.store_number,
-                        neighborhood: store.store_neighborhood,
-                        city: store.store_city,
-                        uf: store.store_uf,
-                      })}
-                    </Text>
-                  ) : null}
-                  <Text className="text-xs text-muted-foreground">
-                    {[
-                      `${store.priced_products} ${store.priced_products === 1 ? 'produto com preço' : 'produtos com preço'}`,
-                      store.purchases > 0 && store.last_purchase_at
-                        ? `última compra em ${formatDate(store.last_purchase_at)}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Text>
-                </View>
-                <Icon as={ChevronRightIcon} size={18} className="text-muted-foreground" />
-              </Pressable>
+                store={store}
+                listId={activeListId}
+                index={index}
+                divider={index > 0}
+              />
             ))}
           </View>
         </View>
@@ -291,20 +257,87 @@ export default function HomeScreen() {
   );
 }
 
+function StoreListRow({
+  store,
+  listId,
+  index,
+  divider,
+}: {
+  store: HouseholdStore;
+  listId: string | null;
+  index: number;
+  divider: boolean;
+}) {
+  const press = usePressScale({ haptic: true });
+  const address = formatStoreAddress({
+    street: store.store_street,
+    number: store.store_number,
+    neighborhood: store.store_neighborhood,
+    city: store.store_city,
+    uf: store.store_uf,
+  });
+  return (
+    <AnimatedPressable
+      entering={FadeInDown.delay(index * ENTRANCE_STAGGER_MS).duration(220)}
+      style={press.style}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      onPress={() =>
+        router.push({
+          pathname: '/stores/[id]',
+          params: { id: store.store_id, list: listId ?? '' },
+        })
+      }
+      className={cn(
+        'flex-row items-center gap-3 px-4 py-3 active:bg-accent',
+        divider && 'border-t border-border'
+      )}
+      accessibilityRole="button">
+      <View className="size-10 items-center justify-center rounded-full bg-primary/10">
+        <Icon as={StoreIcon} size={18} className="text-primary" strokeWidth={1.75} />
+      </View>
+      <View className="flex-1 gap-0.5">
+        <Text className="font-sans-medium text-foreground">
+          {presentStoreName(store.store_name)}
+        </Text>
+        {address ? <Text className="text-sm text-muted-foreground">{address}</Text> : null}
+        <Text className="text-xs text-muted-foreground">
+          {[
+            `${store.priced_products} ${store.priced_products === 1 ? 'produto com preço' : 'produtos com preço'}`,
+            store.purchases > 0 && store.last_purchase_at
+              ? `última compra em ${formatDate(store.last_purchase_at)}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+      </View>
+      <Icon as={ChevronRightIcon} size={18} className="text-muted-foreground" />
+    </AnimatedPressable>
+  );
+}
+
 function StoreCard({
   row,
   listId,
   best,
   reference,
+  index,
 }: {
   row: CompareShoppingListRow;
   listId: string | null;
   best: boolean;
   reference: CompareShoppingListRow | null;
+  index: number;
 }) {
   const difference = differenceFromReference(row, reference);
+  const press = usePressScale({ haptic: true });
   return (
-    <Pressable
+    <AnimatedPressable
+      entering={FadeInDown.delay(index * ENTRANCE_STAGGER_MS).duration(220)}
+      style={press.style}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={() =>
         router.push({ pathname: '/stores/[id]', params: { id: row.store_id, list: listId ?? '' } })
       }
@@ -314,14 +347,19 @@ function StoreCard({
       )}
       accessibilityRole="button">
       <View className="flex-row items-start justify-between gap-3">
-        <View className="flex-1 gap-1">
-          {best ? <Badge tone="primary">Mais barato</Badge> : null}
-          <Text className="font-sans-semibold text-base text-foreground">
-            {presentStoreName(row.store_name)}
-          </Text>
-          <Text className="text-sm text-muted-foreground">
-            {coverageLabel(row.covered_items, row.total_items)}
-          </Text>
+        <View className="flex-1 flex-row items-start gap-3">
+          <View className="size-9 items-center justify-center rounded-full bg-primary/10">
+            <Icon as={StoreIcon} size={16} className="text-primary" strokeWidth={1.75} />
+          </View>
+          <View className="flex-1 gap-1">
+            {best ? <Badge tone="primary">Mais barato</Badge> : null}
+            <Text className="font-sans-semibold text-base text-foreground">
+              {presentStoreName(row.store_name)}
+            </Text>
+            <Text className="text-sm text-muted-foreground">
+              {coverageLabel(row.covered_items, row.total_items)}
+            </Text>
+          </View>
         </View>
         <View className="items-end gap-1">
           <Price value={row.estimated_total} size="md" tone={best ? 'primary' : 'default'} />
@@ -337,7 +375,7 @@ function StoreCard({
         <Text className="font-sans-medium text-sm text-primary">Ver preços</Text>
         <Icon as={ChevronRightIcon} size={16} className="text-primary" />
       </View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

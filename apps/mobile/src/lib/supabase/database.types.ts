@@ -1,6 +1,11 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: '17.1';
+  };
   public: {
     Tables: {
       household_invites: {
@@ -571,7 +576,10 @@ export type Database = {
       };
       stores: {
         Row: {
+          category: string | null;
           city: string | null;
+          cnae_code: string | null;
+          cnae_description: string | null;
           cnpj: string;
           created_at: string;
           display_name: string | null;
@@ -589,7 +597,10 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          category?: string | null;
           city?: string | null;
+          cnae_code?: string | null;
+          cnae_description?: string | null;
           cnpj: string;
           created_at?: string;
           display_name?: string | null;
@@ -606,7 +617,10 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          category?: string | null;
           city?: string | null;
+          cnae_code?: string | null;
+          cnae_description?: string | null;
           cnpj?: string;
           created_at?: string;
           display_name?: string | null;
@@ -628,20 +642,22 @@ export type Database = {
     Views: {
       product_latest_store_prices: {
         Row: {
-          base_unit: string;
-          base_unit_price: number;
-          observed_at: string;
-          product_id: string;
+          base_unit: string | null;
+          base_unit_price: number | null;
+          observed_at: string | null;
+          product_id: string | null;
           product_image_path: string | null;
-          product_name: string;
+          product_name: string | null;
           product_package_quantity: number | null;
           product_package_unit: string | null;
+          store_category: string | null;
           store_city: string | null;
-          store_id: string;
+          store_id: string | null;
           store_name: string | null;
-          unit: string;
-          unit_price: number;
-          unit_price_source: string;
+          store_uf: string | null;
+          unit: string | null;
+          unit_price: number | null;
+          unit_price_source: string | null;
         };
         ComputedFields: never;
         Relationships: [
@@ -681,13 +697,17 @@ export type Database = {
           expires_at: string;
         }[];
       };
-      enrich_store: { Args: { p_cnpj: string; p_data: Json }; Returns: undefined };
+      enrich_store: {
+        Args: { p_cnpj: string; p_data: Json };
+        Returns: undefined;
+      };
       household_stores: {
         Args: { p_household_id: string };
         Returns: {
           last_purchase_at: string;
           priced_products: number;
           purchases: number;
+          store_category: string;
           store_city: string;
           store_id: string;
           store_name: string;
@@ -701,7 +721,10 @@ export type Database = {
       import_invoice: { Args: { p: Json }; Returns: Json };
       join_household: { Args: { p_code: string }; Returns: string };
       leave_household: { Args: { p_household_id: string }; Returns: string };
-      product_stats: { Args: { p_days?: number; p_product_id: string }; Returns: Json };
+      product_stats: {
+        Args: { p_days?: number; p_product_id: string };
+        Returns: Json;
+      };
       rename_household: {
         Args: { p_household_id: string; p_name: string };
         Returns: {
@@ -721,7 +744,10 @@ export type Database = {
       rename_store: {
         Args: { p_display_name: string; p_store_id: string };
         Returns: {
+          category: string | null;
           city: string | null;
+          cnae_code: string | null;
+          cnae_description: string | null;
           cnpj: string;
           created_at: string;
           display_name: string | null;
@@ -805,7 +831,9 @@ export type Tables<
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])[TableName] extends {
       Row: infer R;
@@ -828,7 +856,9 @@ export type TablesInsert<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Insert: infer I;
     }
@@ -850,7 +880,9 @@ export type TablesUpdate<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Update: infer U;
     }
@@ -872,7 +904,9 @@ export type Enums<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
     : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums'][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema['Enums']
     ? DefaultSchema['Enums'][DefaultSchemaEnumNameOrOptions]
@@ -886,7 +920,9 @@ export type CompositeTypes<
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
     : never) = never,
-> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes'][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema['CompositeTypes']
     ? DefaultSchema['CompositeTypes'][PublicCompositeTypeNameOrOptions]
